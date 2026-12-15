@@ -1,19 +1,20 @@
 package es.udc.fic.fictionary.recommendation;
 
-import es.udc.fic.fictionary.common.NotFoundException;
-import es.udc.fic.fictionary.common.ConflictException;
-import es.udc.fic.fictionary.common.ForbiddenOperationException;
-
 import es.udc.fic.fictionary.catalog.CatalogService;
 import es.udc.fic.fictionary.catalog.MediaType;
 import es.udc.fic.fictionary.catalog.Title;
 import es.udc.fic.fictionary.catalog.TitleRepository;
+import es.udc.fic.fictionary.common.ConflictException;
+import es.udc.fic.fictionary.common.ForbiddenOperationException;
+import es.udc.fic.fictionary.common.NotFoundException;
 import es.udc.fic.fictionary.ranking.ContributionCalculator;
 import es.udc.fic.fictionary.ranking.PopularityInfo;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationResponse;
+import es.udc.fic.fictionary.recommendation.dto.TitleRecommendationsResponse;
 import es.udc.fic.fictionary.user.User;
 import es.udc.fic.fictionary.user.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -71,7 +72,8 @@ public class RecommendationService {
                 .orElseThrow(() -> new NotFoundException("Usuario no encontrado: " + raterId));
 
         Recommendation recommendation = recommendationRepository.findById(recommendationId)
-                .orElseThrow(() -> new NotFoundException("Recomendación no encontrada: " + recommendationId));
+                .orElseThrow(() -> new NotFoundException(
+                        "Recomendación no encontrada: " + recommendationId));
 
         if (recommendation.getCurator().getId().equals(raterId)) {
             throw new ForbiddenOperationException(
@@ -91,13 +93,24 @@ public class RecommendationService {
                         }
                 );
 
-        double contribution = contributionCalculator.contribution(
-                recommendation.getRatingCount(),
-                recommendation.getRatingSum(),
-                PopularityInfo.of(recommendation.getPopularitySnapshot()));
-        recommendation.setContribution(contribution);
-        recalculateCriticPoints(recommendation.getCurator());
+        refreshContribution(recommendation);
+        return toResponse(recommendation);
+    }
 
+    /** Retira la valoración que el usuario puso a una recomendación y recalcula los puntos. */
+    public RecommendationResponse unrate(Long raterId, Long recommendationId) {
+        Recommendation recommendation = recommendationRepository.findById(recommendationId)
+                .orElseThrow(() -> new NotFoundException(
+                        "Recomendación no encontrada: " + recommendationId));
+
+        Rating rating = ratingRepository.findByRaterIdAndRecommendationId(raterId, recommendationId)
+                .orElseThrow(() -> new NotFoundException(
+                        "No has valorado esta recomendación"));
+
+        recommendation.removeRating(rating.getScore());
+        ratingRepository.delete(rating);
+
+        refreshContribution(recommendation);
         return toResponse(recommendation);
     }
 
@@ -117,13 +130,42 @@ public class RecommendationService {
                 .orElseThrow(() -> new NotFoundException("Recomendación no encontrada: " + id));
     }
 
+    /** Recomendaciones de un título y media ponderada de todas sus valoraciones. */
+    @Transactional(readOnly = true)
+    public TitleRecommendationsResponse getByTitle(long tmdbId, MediaType mediaType, int limit) {
+        int size = Math.min(Math.max(limit, 1), 100);
+        RecommendationRepository.TitleRatingTotals totals =
+                recommendationRepository.totalsForTitle(tmdbId, mediaType);
+        List<RecommendationResponse> items = recommendationRepository
+                .findByTitle(tmdbId, mediaType, PageRequest.of(0, size))
+                .stream()
+                .map(this::toResponse)
+                .toList();
+        Double average = totals.getRatings() == 0
+                ? null
+                : (double) totals.getScoreSum() / totals.getRatings();
+        return new TitleRecommendationsResponse(
+                tmdbId, mediaType, totals.getRecommendations(), totals.getRatings(), average, items);
+    }
+
     public void delete(Long curatorId, Long recommendationId) {
         Recommendation recommendation = recommendationRepository.findById(recommendationId)
-                .orElseThrow(() -> new NotFoundException("Recomendación no encontrada: " + recommendationId));
+                .orElseThrow(() -> new NotFoundException(
+                        "Recomendación no encontrada: " + recommendationId));
         if (!recommendation.getCurator().getId().equals(curatorId)) {
-            throw new ForbiddenOperationException("No tienes permiso para eliminar esta recomendación");
+            throw new ForbiddenOperationException(
+                    "No tienes permiso para eliminar esta recomendación");
         }
         recommendationRepository.delete(recommendation);
+        recalculateCriticPoints(recommendation.getCurator());
+    }
+
+    private void refreshContribution(Recommendation recommendation) {
+        double contribution = contributionCalculator.contribution(
+                recommendation.getRatingCount(),
+                recommendation.getRatingSum(),
+                PopularityInfo.of(recommendation.getPopularitySnapshot()));
+        recommendation.setContribution(contribution);
         recalculateCriticPoints(recommendation.getCurator());
     }
 

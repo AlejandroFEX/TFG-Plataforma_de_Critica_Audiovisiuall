@@ -1,6 +1,7 @@
 package es.udc.fic.fictionary.catalog;
 
 import es.udc.fic.fictionary.catalog.dto.GenreResponse;
+import es.udc.fic.fictionary.catalog.dto.SearchPageResponse;
 import es.udc.fic.fictionary.catalog.dto.TitleResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,6 +30,17 @@ public class CatalogController {
             @RequestParam(required = false) Integer genre,
             @RequestParam(required = false, defaultValue = "false") boolean niche) {
         return ResponseEntity.ok(catalogService.search(query, type, genre, niche));
+    }
+
+    /** Búsqueda paginada (20 resultados por página y tipo) para el scroll infinito. */
+    @GetMapping("/browse")
+    public ResponseEntity<SearchPageResponse> browse(
+            @RequestParam(required = false, defaultValue = "") String query,
+            @RequestParam(required = false) MediaType type,
+            @RequestParam(required = false) Integer genre,
+            @RequestParam(required = false, defaultValue = "false") boolean niche,
+            @RequestParam(required = false, defaultValue = "1") int page) {
+        return ResponseEntity.ok(catalogService.browse(query, type, genre, niche, page));
     }
 
     @GetMapping("/genres")

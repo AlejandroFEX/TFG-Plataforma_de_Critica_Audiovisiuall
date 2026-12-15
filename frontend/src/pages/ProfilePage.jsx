@@ -11,7 +11,7 @@ import Avatar from '../components/Avatar'
 
 export default function ProfilePage() {
   const { id } = useParams()
-  const { user, loginUser } = useAuth()
+  const { user, token, loginUser } = useAuth()
   const queryClient = useQueryClient()
   const userId = parseInt(id)
   const isOwn = user?.id === userId
@@ -87,7 +87,7 @@ export default function ProfilePage() {
     setUploadingAvatar(true)
     try {
       const { data } = await uploadAvatar(file)
-      loginUser({ ...user, avatarUrl: data.avatarUrl }, localStorage.getItem('token'))
+      loginUser({ ...user, avatarUrl: data.avatarUrl }, token)
       queryClient.invalidateQueries({ queryKey: ['profile', userId] })
       await refetchProfile()
     } catch (err) {

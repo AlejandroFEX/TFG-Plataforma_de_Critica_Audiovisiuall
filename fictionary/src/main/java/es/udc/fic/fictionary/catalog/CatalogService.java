@@ -3,6 +3,8 @@ package es.udc.fic.fictionary.catalog;
 import es.udc.fic.fictionary.common.NotFoundException;
 
 import es.udc.fic.fictionary.catalog.dto.GenreResponse;
+import es.udc.fic.fictionary.catalog.dto.SearchPageResponse;
+import es.udc.fic.fictionary.catalog.dto.TmdbPage;
 import es.udc.fic.fictionary.catalog.dto.TitleResponse;
 import es.udc.fic.fictionary.catalog.dto.TmdbGenreDto;
 import es.udc.fic.fictionary.catalog.dto.TmdbMovieDto;
@@ -29,6 +31,9 @@ public class CatalogService {
 
     /** Páginas de TMDB que se revisan cuando se combina texto + género (20 resultados/página). */
     private static final int FILTER_PAGES = 3;
+
+    /** TMDB no sirve páginas por encima de la 500. */
+    static final int TMDB_MAX_PAGE = 500;
 
     private final TitleRepository titleRepository;
     private final GenreRepository genreRepository;
@@ -67,6 +72,40 @@ public class CatalogService {
             findTv(q, genre, niche).forEach(dto -> results.add(tvToResponse(dto)));
         }
         return results;
+    }
+
+    /**
+     * Una página de resultados para el scroll infinito. Sin texto ni género ni modo
+     * "joyas" no hay nada que buscar y se devuelve una página vacía.
+     */
+    @Transactional(readOnly = true)
+    public SearchPageResponse browse(String query, MediaType type, Integer genre,
+                                     boolean niche, int page) {
+        String q = query == null ? "" : query.trim();
+        int current = Math.max(1, Math.min(page, TMDB_MAX_PAGE));
+        if (q.isEmpty() && genre == null && !niche) {
+            return new SearchPageResponse(List.of(), current, 0, false);
+        }
+        List<TitleResponse> results = new ArrayList<>();
+        int totalPages = 0;
+        if (type == null || type == MediaType.MOVIE) {
+            TmdbPage<TmdbMovieDto> movies = tmdbClient.moviePage(q, genre, niche, current);
+            movies.results().stream()
+                    .filter(m -> genre == null
+                            || (m.genreIds() != null && m.genreIds().contains(genre)))
+                    .forEach(m -> results.add(movieToResponse(m)));
+            totalPages = Math.max(totalPages, movies.totalPages());
+        }
+        if (type == null || type == MediaType.TV) {
+            TmdbPage<TmdbTvDto> series = tmdbClient.tvPage(q, genre, niche, current);
+            series.results().stream()
+                    .filter(t -> genre == null
+                            || (t.genreIds() != null && t.genreIds().contains(genre)))
+                    .forEach(t -> results.add(tvToResponse(t)));
+            totalPages = Math.max(totalPages, series.totalPages());
+        }
+        totalPages = Math.min(totalPages, TMDB_MAX_PAGE);
+        return new SearchPageResponse(results, current, totalPages, current < totalPages);
     }
 
     private List<TmdbMovieDto> findMovies(String query, Integer genre, boolean niche) {

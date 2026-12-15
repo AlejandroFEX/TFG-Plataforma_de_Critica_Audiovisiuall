@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getToken, clearSession } from './authStorage'
 
 const client = axios.create({
   baseURL: '/api',
@@ -7,9 +8,9 @@ const client = axios.create({
   },
 })
 
-// Añade el token JWT a todas las peticiones
+// Añade el token de la sesión de ESTA pestaña a todas las peticiones
 client.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
+  const token = getToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -23,8 +24,7 @@ client.interceptors.response.use(
   (error) => {
     const isAuthCall = error.config?.url?.startsWith('/auth/')
     if (error.response?.status === 401 && !isAuthCall) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
+      clearSession()
       window.location.href = '/login'
     }
     return Promise.reject(error)

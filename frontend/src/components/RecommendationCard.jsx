@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { rateRecommendation } from '../api/recommendations'
+import { invalidateRecommendationData } from '../api/invalidate'
+import { rateRecommendation, unrateRecommendation } from '../api/recommendations'
 import Avatar from './Avatar'
 import Poster from './Poster'
 
@@ -16,37 +18,42 @@ function formatDate(iso) {
 /** Una recomendación como fila de lista: se coloca dentro de un contenedor con `divide-y`. */
 export default function RecommendationCard({ rec, onRated }) {
   const { user } = useAuth()
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const [myScore, setMyScore] = useState(null)
-  const [rating, setRating] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
   const isOwn = user?.id === rec.curatorId
+  const titleUrl = `/title/${rec.mediaType}/${rec.tmdbId}`
 
-  async function submit(score) {
-    setRating(true)
+  async function run(action) {
+    setBusy(true)
     setError(null)
     try {
-      await rateRecommendation(rec.id, score)
-      setMyScore(score)
+      await action()
       setOpen(false)
-      if (onRated) onRated()
+      await invalidateRecommendationData(queryClient)
     } catch (err) {
-      setError(err.response?.data?.message || 'No se pudo registrar la valoración')
+      setError(err.response?.data?.message || 'No se pudo completar la acción')
     } finally {
-      setRating(false)
+      setBusy(false)
     }
   }
+
+  const submit = (score) => run(() => rateRecommendation(rec.id, score))
+  const undo = () => run(() => unrateRecommendation(rec.id))
 
   return (
     <article className="p-5">
       <div className="flex gap-4">
-        <Poster url={rec.posterUrl} title={rec.titleName} />
+        <Link to={titleUrl} className="shrink-0" title="Ver la ficha de la película">
+          <Poster url={rec.posterUrl} title={rec.titleName} />
+        </Link>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <h3 className="font-serif text-lg font-semibold leading-snug [overflow-wrap:anywhere]">
-              {rec.titleName}
+              <Link to={titleUrl} className="hover:text-gem">{rec.titleName}</Link>
             </h3>
             {rec.hiddenGem && <span className="chip chip-gem">◆ Joya oculta</span>}
           </div>
@@ -93,7 +100,7 @@ export default function RecommendationCard({ rec, onRated }) {
                   onClick={() => setOpen(o => !o)}
                   className="btn btn-secondary !px-3 !py-1 text-xs"
                 >
-                  {myScore ? `Tu nota: ${myScore}` : 'Valorar'}
+                  {rec.myScore ? `Tu nota: ${rec.myScore}` : 'Valorar'}
                 </button>
               )}
 
@@ -112,10 +119,10 @@ export default function RecommendationCard({ rec, onRated }) {
                 <button
                   key={n}
                   type="button"
-                  disabled={rating}
+                  disabled={busy}
                   onClick={() => submit(n)}
                   className={`h-7 w-7 rounded border text-xs font-medium transition-colors disabled:opacity-50 ${
-                    myScore === n
+                    rec.myScore === n
                       ? 'border-ink bg-ink text-white'
                       : 'border-line text-ink-soft hover:border-ink hover:text-ink'
                   }`}
@@ -123,6 +130,16 @@ export default function RecommendationCard({ rec, onRated }) {
                   {n}
                 </button>
               ))}
+              {rec.myScore && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={undo}
+                  className="ml-2 text-xs text-danger hover:underline disabled:opacity-50"
+                >
+                  Quitar mi valoración
+                </button>
+              )}
             </div>
           )}
 

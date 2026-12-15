@@ -1,6 +1,7 @@
 package es.udc.fic.fictionary.social;
 
 import es.udc.fic.fictionary.catalog.MediaType;
+import es.udc.fic.fictionary.recommendation.MyRatings;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationResponse;
 import es.udc.fic.fictionary.social.dto.UserSummaryResponse;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -24,9 +25,11 @@ import java.util.List;
 public class SocialController {
 
     private final SocialService socialService;
+    private final MyRatings myRatings;
 
-    public SocialController(SocialService socialService) {
+    public SocialController(SocialService socialService, MyRatings myRatings) {
         this.socialService = socialService;
+        this.myRatings = myRatings;
     }
 
     @PostMapping("/users/{id}/follow")
@@ -88,6 +91,6 @@ public class SocialController {
         FeedFilter filter = new FeedFilter(
                 mediaType, genre, minPopularity, maxPopularity,
                 minRating, from, to, sortBy);
-        return ResponseEntity.ok(socialService.getFeed(userId, filter));
+        return ResponseEntity.ok(myRatings.apply(userId, socialService.getFeed(userId, filter)));
     }
 }

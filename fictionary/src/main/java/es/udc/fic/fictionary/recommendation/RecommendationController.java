@@ -1,8 +1,10 @@
 package es.udc.fic.fictionary.recommendation;
 
+import es.udc.fic.fictionary.catalog.MediaType;
 import es.udc.fic.fictionary.recommendation.dto.RatingRequest;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationRequest;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationResponse;
+import es.udc.fic.fictionary.recommendation.dto.TitleRecommendationsResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -23,9 +26,17 @@ import java.util.List;
 public class RecommendationController {
 
     private final RecommendationService recommendationService;
+    private final MyRatings myRatings;
 
-    public RecommendationController(RecommendationService recommendationService) {
+    public RecommendationController(RecommendationService recommendationService,
+                                    MyRatings myRatings) {
         this.recommendationService = recommendationService;
+        this.myRatings = myRatings;
+    }
+
+    /** Id del usuario autenticado, o null en las lecturas públicas sin sesión. */
+    private static Long viewerId(UserDetails userDetails) {
+        return userDetails == null ? null : Long.parseLong(userDetails.getUsername());
     }
 
     @PostMapping
@@ -44,17 +55,45 @@ public class RecommendationController {
             @Valid @RequestBody RatingRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
         Long raterId = Long.parseLong(userDetails.getUsername());
-        return ResponseEntity.ok(recommendationService.rate(raterId, id, request.score()));
+        RecommendationResponse response = recommendationService.rate(raterId, id, request.score());
+        return ResponseEntity.ok(response.withMyScore(request.score()));
+    }
+
+    /** Deshace la valoración del usuario autenticado sobre esta recomendación. */
+    @DeleteMapping("/{id}/ratings")
+    public ResponseEntity<RecommendationResponse> unrate(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Long raterId = Long.parseLong(userDetails.getUsername());
+        return ResponseEntity.ok(recommendationService.unrate(raterId, id));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<RecommendationResponse> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(recommendationService.getById(id));
+    public ResponseEntity<RecommendationResponse> getById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(
+                myRatings.apply(viewerId(userDetails), recommendationService.getById(id)));
     }
 
     @GetMapping("/users/{userId}")
-    public ResponseEntity<List<RecommendationResponse>> getByUser(@PathVariable Long userId) {
-        return ResponseEntity.ok(recommendationService.getByUser(userId));
+    public ResponseEntity<List<RecommendationResponse>> getByUser(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(
+                myRatings.apply(viewerId(userDetails), recommendationService.getByUser(userId)));
+    }
+
+    /** Recomendaciones de un título y valoración media de todas ellas (pantalla de película). */
+    @GetMapping("/title/{tmdbId}")
+    public ResponseEntity<TitleRecommendationsResponse> getByTitle(
+            @PathVariable long tmdbId,
+            @RequestParam MediaType type,
+            @RequestParam(defaultValue = "50") int limit,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        TitleRecommendationsResponse overview = recommendationService.getByTitle(tmdbId, type, limit);
+        return ResponseEntity.ok(overview.withRecommendations(
+                myRatings.apply(viewerId(userDetails), overview.recommendations())));
     }
 
     @DeleteMapping("/{id}")

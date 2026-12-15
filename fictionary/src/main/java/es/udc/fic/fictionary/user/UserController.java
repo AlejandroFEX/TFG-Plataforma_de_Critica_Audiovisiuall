@@ -92,13 +92,6 @@ public ResponseEntity<UserProfileResponse> getProfile(
             user.getCreatedAt(),
             user.getAvatarUrl());
 }
-    @GetMapping("/ranking")
-public ResponseEntity<List<RankingEntryResponse>> getRanking(
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "20") int size) {
-    return ResponseEntity.ok(userService.getRanking(page, size));
-}
-
     @PostMapping("/users/me/avatar")
 public ResponseEntity<UserProfileResponse> uploadAvatar(
         @RequestParam("file") org.springframework.web.multipart.MultipartFile file,

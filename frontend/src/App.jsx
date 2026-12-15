@@ -6,6 +6,7 @@ import FeedPage from './pages/FeedPage'
 import SearchPage from './pages/SearchPage'
 import RankingPage from './pages/RankingPage'
 import ProfilePage from './pages/ProfilePage'
+import TitlePage from './pages/TitlePage'
 
 function NotFound() {
   return (
@@ -18,9 +19,9 @@ function NotFound() {
 
 export default function App() {
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main>
+      <main className="flex-1">
         <Routes>
           <Route path="/" element={<Navigate to="/feed" />} />
           <Route path="/login" element={<LoginPage />} />
@@ -29,9 +30,13 @@ export default function App() {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/ranking" element={<RankingPage />} />
           <Route path="/profile/:id" element={<ProfilePage />} />
+          <Route path="/title/:type/:tmdbId" element={<TitlePage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+      <footer className="mx-auto w-full max-w-3xl px-4 py-8 text-center text-xs text-ink-faint">
+        Este producto utiliza la API de TMDB pero no está respaldado ni certificado por TMDB.
+      </footer>
     </div>
   )
 }

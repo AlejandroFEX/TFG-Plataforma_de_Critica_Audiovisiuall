@@ -1,14 +1,21 @@
 import { useState } from 'react'
-import { useQuery, keepPreviousData } from '@tanstack/react-query'
-import { searchCatalog, getGenres } from '../api/catalog'
+import { useQuery, useInfiniteQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { browseCatalog, getGenres } from '../api/catalog'
 import { publishRecommendation } from '../api/recommendations'
 import { useAuth } from '../context/AuthContext'
+import { invalidateRecommendationData } from '../api/invalidate'
+import { Link } from 'react-router-dom'
 import useDebounce from '../hooks/useDebounce'
+import useInfiniteScroll from '../hooks/useInfiniteScroll'
 import UserSearch from '../components/UserSearch'
 import Poster from '../components/Poster'
 
+/** Páginas que se cargan solas al hacer scroll; después aparece el botón «Mostrar más». */
+const AUTO_PAGES = 5
+
 export default function SearchPage() {
   const { user } = useAuth()
+  const queryClient = useQueryClient()
   const [tab, setTab] = useState('content') // 'content' | 'users'
   const [query, setQuery] = useState('')
   const [mediaType, setMediaType] = useState('MOVIE')
@@ -22,10 +29,19 @@ export default function SearchPage() {
   const q = useDebounce(query.trim(), 400)
   const hasCriteria = q.length > 0 || genre !== ''
 
-  const { data, isFetching } = useQuery({
+  const {
+    data,
+    isFetching,
+    isFetchingNextPage,
+    fetchNextPage,
+    hasNextPage,
+  } = useInfiniteQuery({
     queryKey: ['search', q, mediaType, genre, niche],
-    queryFn: () =>
-      searchCatalog({ query: q, type: mediaType, genre, niche }).then(r => r.data),
+    queryFn: ({ pageParam }) =>
+      browseCatalog({ query: q, type: mediaType, genre, niche, page: pageParam })
+        .then(r => r.data),
+    initialPageParam: 1,
+    getNextPageParam: last => (last.hasMore ? last.page + 1 : undefined),
     enabled: tab === 'content' && hasCriteria,
     placeholderData: keepPreviousData,
   })
@@ -36,7 +52,16 @@ export default function SearchPage() {
     staleTime: 60 * 60 * 1000,
   })
 
-  const results = hasCriteria ? data : undefined
+  const results = hasCriteria
+    ? data?.pages.flatMap(p => p.results)
+    : undefined
+  const loadedPages = data?.pages.length ?? 0
+  const autoLoading = loadedPages < AUTO_PAGES
+
+  const sentinelRef = useInfiniteScroll({
+    enabled: !!hasNextPage && !isFetchingNextPage && autoLoading && results?.length > 0,
+    onLoadMore: fetchNextPage,
+  })
 
   function changeType(value) {
     setMediaType(value)
@@ -53,6 +78,7 @@ export default function SearchPage() {
         mediaType: title.mediaType,
         text,
       })
+      await invalidateRecommendationData(queryClient)
       setSuccess(title.name)
       setPublishing(null)
       setText('')
@@ -153,19 +179,21 @@ export default function SearchPage() {
             <ul className="panel divide-y divide-line">
               {results.map(title => (
                 <li key={`${title.mediaType}-${title.tmdbId}`} className="flex gap-4 p-4">
-                  <Poster url={title.posterUrl} title={title.name} size="sm" />
+                  <Link to={`/title/${title.mediaType}/${title.tmdbId}`} className="shrink-0">
+                    <Poster url={title.posterUrl} title={title.name} size="sm" />
+                  </Link>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="font-serif text-base font-semibold leading-snug [overflow-wrap:anywhere]">
+                        <h3 className="font-serif text-base font-semibold leading-snug [overflow-wrap:anywhere]"><Link to={`/title/${title.mediaType}/${title.tmdbId}`} className="hover:text-gem">
                           {title.name}
                           {title.releaseDate && (
                             <span className="font-normal text-ink-faint">
                               {' '}{title.releaseDate.slice(0, 4)}
                             </span>
                           )}
-                        </h3>
+                        </Link></h3>
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-faint">
                           <span>Popularidad {title.popularity?.toFixed(1)}</span>
                           {title.hiddenGem && <span className="chip chip-gem">◆ Joya oculta</span>}
@@ -214,6 +242,23 @@ export default function SearchPage() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {results?.length > 0 && hasNextPage && (
+            <div ref={sentinelRef} className="py-6 text-center">
+              {isFetchingNextPage ? (
+                <p className="text-sm text-ink-faint">Cargando más…</p>
+              ) : (
+                !autoLoading && (
+                  <button onClick={() => fetchNextPage()} className="btn btn-secondary">
+                    Mostrar más resultados
+                  </button>
+                )
+              )}
+            </div>
+          )}
+          {results?.length > 0 && !hasNextPage && !isFetching && (
+            <p className="py-6 text-center text-xs text-ink-faint">No hay más resultados.</p>
           )}
         </>
       )}

@@ -1,6 +1,7 @@
 const SIZES = {
   sm: 'w-14',
   md: 'w-20 sm:w-24',
+  lg: 'w-32 sm:w-44',
 }
 
 /** Póster con proporción 2:3; si no hay imagen, un hueco neutro. */
