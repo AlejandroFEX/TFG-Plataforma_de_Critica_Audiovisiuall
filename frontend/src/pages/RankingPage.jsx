@@ -121,7 +121,7 @@ export default function RankingPage() {
           {data.map((critic, index) => (
             <li key={critic.id}>
               <Link
-                to={`/profile/${critic.id}`}
+                to={`/profile/${critic.id}${selected.length ? `?genre=${selected.join(',')}` : ''}`}
                 className="flex items-center gap-4 p-4 transition-colors hover:bg-paper"
               >
                 <span

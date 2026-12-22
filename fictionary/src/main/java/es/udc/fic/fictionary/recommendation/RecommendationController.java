@@ -1,6 +1,7 @@
 package es.udc.fic.fictionary.recommendation;
 
 import es.udc.fic.fictionary.catalog.MediaType;
+import es.udc.fic.fictionary.recommendation.dto.CuratorGenreResponse;
 import es.udc.fic.fictionary.recommendation.dto.RatingRequest;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationRequest;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationResponse;
@@ -76,12 +77,22 @@ public class RecommendationController {
                 myRatings.apply(viewerId(userDetails), recommendationService.getById(id)));
     }
 
+    /** Recomendaciones de un crítico; ?genre=27,18 las limita a esos géneros (alguno de ellos). */
     @GetMapping("/users/{userId}")
     public ResponseEntity<List<RecommendationResponse>> getByUser(
             @PathVariable Long userId,
+            @RequestParam(name = "genre", required = false) List<Integer> genres,
             @AuthenticationPrincipal UserDetails userDetails) {
-        return ResponseEntity.ok(
-                myRatings.apply(viewerId(userDetails), recommendationService.getByUser(userId)));
+        List<Integer> ids = genres == null ? List.of()
+                : genres.stream().filter(java.util.Objects::nonNull).distinct().limit(10).toList();
+        return ResponseEntity.ok(myRatings.apply(
+                viewerId(userDetails), recommendationService.getByUser(userId, ids)));
+    }
+
+    /** Géneros en los que ha recomendado un crítico (para los filtros de su perfil). */
+    @GetMapping("/users/{userId}/genres")
+    public ResponseEntity<List<CuratorGenreResponse>> getGenresOfUser(@PathVariable Long userId) {
+        return ResponseEntity.ok(recommendationService.genresOfCurator(userId));
     }
 
     /** Recomendaciones de un título y valoración media de todas ellas (pantalla de película). */

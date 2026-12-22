@@ -10,6 +10,8 @@ import es.udc.fic.fictionary.catalog.dto.TmdbGenreDto;
 import es.udc.fic.fictionary.catalog.dto.TmdbMovieDto;
 import es.udc.fic.fictionary.catalog.dto.TmdbTvDto;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +40,7 @@ public class CatalogService {
     private final TitleRepository titleRepository;
     private final GenreRepository genreRepository;
     private final TmdbClient tmdbClient;
+    private final TopTitlesRepository topTitlesRepository;
     private final double hiddenGemThreshold;
 
     /** Caché en memoria de id -> nombre de género por tipo (casi nunca cambian). */
@@ -47,10 +50,12 @@ public class CatalogService {
             TitleRepository titleRepository,
             GenreRepository genreRepository,
             TmdbClient tmdbClient,
+            TopTitlesRepository topTitlesRepository,
             @Value("${fictionary.catalog.hidden-gem-threshold:20.0}") double hiddenGemThreshold) {
         this.titleRepository = titleRepository;
         this.genreRepository = genreRepository;
         this.tmdbClient = tmdbClient;
+        this.topTitlesRepository = topTitlesRepository;
         this.hiddenGemThreshold = hiddenGemThreshold;
     }
 
@@ -75,8 +80,8 @@ public class CatalogService {
     }
 
     /**
-     * Una página de resultados para el scroll infinito. Sin texto ni género ni modo
-     * "joyas" no hay nada que buscar y se devuelve una página vacía.
+     * Una página de resultados para el scroll infinito. Sin texto, género ni modo "joyas"
+     * se muestran por defecto los títulos recomendados por los críticos con más Critic Points.
      */
     @Transactional(readOnly = true)
     public SearchPageResponse browse(String query, MediaType type, Integer genre,
@@ -84,7 +89,7 @@ public class CatalogService {
         String q = query == null ? "" : query.trim();
         int current = Math.max(1, Math.min(page, TMDB_MAX_PAGE));
         if (q.isEmpty() && genre == null && !niche) {
-            return new SearchPageResponse(List.of(), current, 0, false);
+            return topCriticsPage(type, current);
         }
         List<TitleResponse> results = new ArrayList<>();
         int totalPages = 0;
@@ -106,6 +111,26 @@ public class CatalogService {
         }
         totalPages = Math.min(totalPages, TMDB_MAX_PAGE);
         return new SearchPageResponse(results, current, totalPages, current < totalPages);
+    }
+
+    /** Tamaño de página del catálogo por defecto. */
+    static final int DEFAULT_PAGE_SIZE = 20;
+
+    /** Títulos recomendados por los críticos con más CP (en general, sin filtrar por género). */
+    private SearchPageResponse topCriticsPage(MediaType type, int current) {
+        Page<Long> ids = topTitlesRepository.findTopTitleIds(
+                type, PageRequest.of(current - 1, DEFAULT_PAGE_SIZE));
+        if (ids.isEmpty()) {
+            return new SearchPageResponse(List.of(), current, ids.getTotalPages(), false);
+        }
+        Map<Long, Title> byId = topTitlesRepository.findWithGenres(ids.getContent()).stream()
+                .collect(Collectors.toMap(Title::getId, t -> t));
+        List<TitleResponse> results = ids.getContent().stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .map(this::toResponse)
+                .toList();
+        return new SearchPageResponse(results, current, ids.getTotalPages(), ids.hasNext());
     }
 
     private List<TmdbMovieDto> findMovies(String query, Integer genre, boolean niche) {

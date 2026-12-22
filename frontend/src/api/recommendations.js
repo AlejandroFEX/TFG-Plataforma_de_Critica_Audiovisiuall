@@ -9,8 +9,15 @@ export const rateRecommendation = (id, score) =>
 export const unrateRecommendation = (id) =>
   client.delete(`/recommendations/${id}/ratings`)
 
-export const getRecommendationsByUser = (userId) =>
-  client.get(`/recommendations/users/${userId}`)
+/** genres: ids de género de TMDB; si se indican, solo las de títulos de alguno de ellos. */
+export const getRecommendationsByUser = (userId, genres = []) =>
+  client.get(`/recommendations/users/${userId}`, {
+    params: genres.length ? { genre: genres.join(',') } : undefined,
+  })
+
+/** Géneros en los que ha recomendado un crítico, con el número de recomendaciones. */
+export const getCuratorGenres = (userId) =>
+  client.get(`/recommendations/users/${userId}/genres`)
 
 export const getRecommendationById = (id) =>
   client.get(`/recommendations/${id}`)

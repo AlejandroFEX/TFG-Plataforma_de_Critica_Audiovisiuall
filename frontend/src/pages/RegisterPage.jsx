@@ -21,7 +21,7 @@ export default function RegisterPage() {
     try {
       const { data } = await register(form)
       loginUser({ id: data.userId, username: data.username, email: data.email }, data.token)
-      navigate('/feed')
+      navigate('/onboarding')
     } catch (err) {
       const data = err.response?.data
       // Si el backend devuelve el detalle por campo, se muestra en lugar del mensaje genérico

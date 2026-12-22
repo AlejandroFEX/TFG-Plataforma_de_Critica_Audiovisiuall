@@ -1,8 +1,8 @@
 import { useState, useRef } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getProfile, uploadAvatar, updateProfile } from '../api/auth'
-import { getRecommendationsByUser } from '../api/recommendations'
+import { getRecommendationsByUser, getCuratorGenres } from '../api/recommendations'
 import { follow, unfollow, isFollowing, getFollowers, getFollowing } from '../api/social'
 import { useAuth } from '../context/AuthContext'
 import RecommendationCard from '../components/RecommendationCard'
@@ -16,6 +16,12 @@ export default function ProfilePage() {
   const userId = parseInt(id)
   const isOwn = user?.id === userId
   const fileRef = useRef(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedGenres = (searchParams.get('genre') || '')
+    .split(',')
+    .map(Number)
+    .filter(n => Number.isInteger(n) && n > 0)
+    .slice(0, 10)
 
   const [editingBio, setEditingBio] = useState(false)
   const [bio, setBio] = useState('')
@@ -32,6 +38,33 @@ export default function ProfilePage() {
     queryKey: ['recommendations', userId],
     queryFn: () => getRecommendationsByUser(userId).then(r => r.data),
   })
+
+  // Géneros en los que ha recomendado este crítico (filtros del perfil)
+  const { data: curatorGenres } = useQuery({
+    queryKey: ['recommendations', userId, 'genres'],
+    queryFn: () => getCuratorGenres(userId).then(r => r.data),
+  })
+
+  // Recomendaciones filtradas por género (solo si hay filtro activo)
+  const {
+    data: filteredRecs,
+    isLoading: loadingFiltered,
+    refetch: refetchFiltered,
+  } = useQuery({
+    queryKey: ['recommendations', userId, 'filtered', selectedGenres.join(',')],
+    queryFn: () => getRecommendationsByUser(userId, selectedGenres).then(r => r.data),
+    enabled: selectedGenres.length > 0,
+  })
+
+  function toggleGenre(id) {
+    const next = selectedGenres.includes(id)
+      ? selectedGenres.filter(g => g !== id)
+      : [...selectedGenres, id]
+    const params = new URLSearchParams(searchParams)
+    if (next.length) params.set('genre', next.join(','))
+    else params.delete('genre')
+    setSearchParams(params, { replace: true })
+  }
 
   // ¿El usuario autenticado sigue a este perfil? (solo en perfiles ajenos)
   const { data: following, refetch: refetchFollowing } = useQuery({
@@ -260,17 +293,60 @@ export default function ProfilePage() {
 
       {/* Recomendaciones */}
       <h2 className="label-caps mb-3">
-        Recomendaciones · {recommendations?.length ?? 0}
+        Recomendaciones · {selectedGenres.length > 0
+          ? `${filteredRecs?.length ?? 0} de ${recommendations?.length ?? 0}`
+          : recommendations?.length ?? 0}
       </h2>
 
-      {loadingRecs && (
+      {curatorGenres?.length > 0 && (
+        <div className="mb-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {curatorGenres.map(g => {
+              const active = selectedGenres.includes(g.genreId)
+              return (
+                <button
+                  key={g.genreId}
+                  onClick={() => toggleGenre(g.genreId)}
+                  aria-pressed={active}
+                  className={`chip transition-colors ${
+                    active ? '!border-gem !bg-gem-soft !text-gem' : 'hover:border-ink'
+                  }`}
+                >
+                  {g.name} · {g.count}
+                </button>
+              )
+            })}
+            {selectedGenres.length > 0 && (
+              <button
+                onClick={() => {
+                  const params = new URLSearchParams(searchParams)
+                  params.delete('genre')
+                  setSearchParams(params, { replace: true })
+                }}
+                className="ml-1 text-xs text-ink-faint hover:text-ink"
+              >
+                Quitar filtro
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {(loadingRecs || (selectedGenres.length > 0 && loadingFiltered)) && (
         <p className="py-10 text-center text-sm text-ink-faint">Cargando…</p>
       )}
 
-      {recommendations?.length > 0 && (
+      {(selectedGenres.length > 0 ? filteredRecs : recommendations)?.length > 0 && (
         <div className="panel divide-y divide-line">
-          {recommendations.map(rec => (
-            <RecommendationCard key={rec.id} rec={rec} onRated={refetchRecs} />
+          {(selectedGenres.length > 0 ? filteredRecs : recommendations).map(rec => (
+            <RecommendationCard
+              key={rec.id}
+              rec={rec}
+              onRated={() => {
+                refetchRecs()
+                if (selectedGenres.length > 0) refetchFiltered()
+              }}
+            />
           ))}
         </div>
       )}
@@ -280,6 +356,12 @@ export default function ProfilePage() {
           {isOwn
             ? 'Aún no has publicado ninguna recomendación. Busca un título y comparte la primera.'
             : 'Este usuario aún no ha publicado recomendaciones.'}
+        </p>
+      )}
+
+      {selectedGenres.length > 0 && !loadingFiltered && filteredRecs?.length === 0 && (
+        <p className="py-12 text-center text-sm text-ink-soft">
+          Este usuario no ha recomendado nada de los géneros seleccionados.
         </p>
       )}
 

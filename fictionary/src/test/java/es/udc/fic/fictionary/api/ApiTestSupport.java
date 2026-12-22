@@ -46,6 +46,10 @@ final class ApiTestSupport {
         return send(withBody(MockMvcRequestBuilders.post(url), jsonBody), as);
     }
 
+    ResultActions put(String url, Session as, String jsonBody) throws Exception {
+        return send(withBody(MockMvcRequestBuilders.put(url), jsonBody), as);
+    }
+
     ResultActions patch(String url, Session as, String jsonBody) throws Exception {
         return send(withBody(MockMvcRequestBuilders.patch(url), jsonBody), as);
     }

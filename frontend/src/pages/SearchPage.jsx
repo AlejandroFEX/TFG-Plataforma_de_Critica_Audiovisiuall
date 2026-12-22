@@ -27,7 +27,8 @@ export default function SearchPage() {
   const [error, setError] = useState(null)
 
   const q = useDebounce(query.trim(), 400)
-  const hasCriteria = q.length > 0 || genre !== ''
+  const hasCriteria = true // sin criterios se muestran los títulos de los críticos con más CP
+  const isDefault = q.length === 0 && genre === ''
 
   const {
     data,
@@ -161,9 +162,10 @@ export default function SearchPage() {
           )}
           {error && <div className="alert-error mb-4">{error}</div>}
 
-          {!hasCriteria && (
-            <p className="py-12 text-center text-sm text-ink-faint">
-              Escribe un título o elige un género para empezar.
+          {isDefault && (
+            <p className="mb-3 text-sm text-ink-soft">
+              Recomendados por los críticos con más Critic Points. Escribe un título o elige un
+              género para buscar en todo el catálogo.
             </p>
           )}
           {hasCriteria && isFetching && !results && (
@@ -171,7 +173,9 @@ export default function SearchPage() {
           )}
           {hasCriteria && !isFetching && results?.length === 0 && (
             <p className="py-12 text-center text-sm text-ink-soft">
-              Sin resultados con estos criterios.
+              {isDefault
+                ? 'Todavía no hay recomendaciones publicadas. ¡Busca un título y publica la primera!'
+                : 'Sin resultados con estos criterios.'}
             </p>
           )}
 

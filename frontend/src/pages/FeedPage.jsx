@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { getFeed } from '../api/social'
 import { getGenres } from '../api/catalog'
 import RecommendationCard from '../components/RecommendationCard'
+import SuggestedCritics from '../components/SuggestedCritics'
 
 const EMPTY_FILTERS = {
   mediaType: '',
@@ -88,7 +89,9 @@ export default function FeedPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page" style={{ maxWidth: '64rem' }}>
+     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="min-w-0">
       <div className="mb-5 flex items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold">Tu feed</h1>
@@ -246,6 +249,12 @@ export default function FeedPage() {
           ))}
         </div>
       )}
+      </div>
+
+      <aside className="lg:sticky lg:top-20 lg:self-start">
+        <SuggestedCritics />
+      </aside>
+     </div>
     </div>
   )
 }

@@ -9,6 +9,7 @@ import es.udc.fic.fictionary.common.ForbiddenOperationException;
 import es.udc.fic.fictionary.common.NotFoundException;
 import es.udc.fic.fictionary.ranking.ContributionCalculator;
 import es.udc.fic.fictionary.ranking.PopularityInfo;
+import es.udc.fic.fictionary.recommendation.dto.CuratorGenreResponse;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationResponse;
 import es.udc.fic.fictionary.recommendation.dto.TitleRecommendationsResponse;
 import es.udc.fic.fictionary.user.User;
@@ -71,7 +72,7 @@ public class RecommendationService {
         User rater = userRepository.findById(raterId)
                 .orElseThrow(() -> new NotFoundException("Usuario no encontrado: " + raterId));
 
-        Recommendation recommendation = recommendationRepository.findById(recommendationId)
+        Recommendation recommendation = recommendationRepository.findByIdForUpdate(recommendationId)
                 .orElseThrow(() -> new NotFoundException(
                         "Recomendación no encontrada: " + recommendationId));
 
@@ -99,7 +100,7 @@ public class RecommendationService {
 
     /** Retira la valoración que el usuario puso a una recomendación y recalcula los puntos. */
     public RecommendationResponse unrate(Long raterId, Long recommendationId) {
-        Recommendation recommendation = recommendationRepository.findById(recommendationId)
+        Recommendation recommendation = recommendationRepository.findByIdForUpdate(recommendationId)
                 .orElseThrow(() -> new NotFoundException(
                         "Recomendación no encontrada: " + recommendationId));
 
@@ -120,6 +121,30 @@ public class RecommendationService {
                 .findByCuratorIdOrderByCreatedAtDesc(userId)
                 .stream()
                 .map(this::toResponse)
+                .toList();
+    }
+
+    /** Recomendaciones de un crítico; con géneros, solo las de títulos de alguno de ellos. */
+    @Transactional(readOnly = true)
+    public List<RecommendationResponse> getByUser(Long userId, List<Integer> genres) {
+        if (genres == null || genres.isEmpty()) {
+            return getByUser(userId);
+        }
+        return recommendationRepository
+                .findByCuratorAndGenres(userId, genres)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    /** Géneros en los que el crítico ha recomendado, de más a menos recomendaciones. */
+    @Transactional(readOnly = true)
+    public List<CuratorGenreResponse> genresOfCurator(Long userId) {
+        return recommendationRepository.genreCountsByCurator(userId).stream()
+                .map(row -> new CuratorGenreResponse(
+                        ((Number) row[0]).intValue(),
+                        (String) row[1],
+                        ((Number) row[2]).longValue()))
                 .toList();
     }
 

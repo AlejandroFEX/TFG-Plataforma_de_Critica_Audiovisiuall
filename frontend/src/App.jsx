@@ -7,6 +7,7 @@ import SearchPage from './pages/SearchPage'
 import RankingPage from './pages/RankingPage'
 import ProfilePage from './pages/ProfilePage'
 import TitlePage from './pages/TitlePage'
+import OnboardingPage from './pages/OnboardingPage'
 
 function NotFound() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/feed" />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/feed" element={<FeedPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/ranking" element={<RankingPage />} />
