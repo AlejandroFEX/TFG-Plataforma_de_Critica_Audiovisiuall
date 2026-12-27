@@ -27,7 +27,6 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -85,7 +84,7 @@ class OnboardingAndSuggestedCriticsApiTests {
     }
 
     @Test
-    void onboardingTitlesAreAMixOfMoviesAndSeriesWithPosterAndGenres() throws Exception {
+    void onboardingTitlesAreAUniqueMixOfMoviesAndSeriesWithPosterAndGenres() throws Exception {
         Session user = api.register("nuevo_ob");
         List<TmdbMovieDto> movies = new ArrayList<>();
         for (int i = 1; i <= 20; i++) {
@@ -107,7 +106,7 @@ class OnboardingAndSuggestedCriticsApiTests {
 
         api.get("/api/onboarding/titles", user)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(12)))
+                .andExpect(jsonPath("$", hasSize(26)))
                 .andExpect(jsonPath("$[*].name", not(hasItem("Sin poster"))))
                 .andExpect(jsonPath("$[*].name", not(hasItem("Sin generos"))))
                 .andExpect(jsonPath("$[*].mediaType", hasItem("MOVIE")))
@@ -273,6 +272,22 @@ class OnboardingAndSuggestedCriticsApiTests {
     }
 
     @Test
+    void anyOfTheChosenGenresIsEnoughEvenWithMoreThanThree() throws Exception {
+        Session ana = api.register("ana_solo_terror");
+        Session lector = api.register("lector_s6");
+        Session nuevo = api.register("nuevo_s6");
+        api.rate(lector, api.publish(ana, TERROR_ID, "MOVIE"), 10);
+
+        // 5 géneros elegidos; ana solo tiene uno de ellos (27) y aun así se sugiere
+        api.put("/api/users/me/preferences", nuevo, selections(
+                        selection(1, "MOVIE", 18, 878, 12, 35),
+                        selection(2, "MOVIE", 27)))
+                .andExpect(status().isOk());
+        api.get("/api/users/me/suggested-critics", nuevo)
+                .andExpect(jsonPath("$[*].username", hasItem("ana_solo_terror")));
+    }
+
+    @Test
     void suggestedCriticsExcludeTheUserAndThoseAlreadyFollowed() throws Exception {
         Session ana = api.register("ana_t3");
         Session cris = api.register("cris_t3");
@@ -306,7 +321,7 @@ class OnboardingAndSuggestedCriticsApiTests {
     }
 
     @Test
-    void suggestedCriticsAreCappedAtEight() throws Exception {
+    void suggestedCriticsAreCappedAtFive() throws Exception {
         for (int i = 0; i < 12; i++) {
             Session critic = api.register("terror_fan_" + i);
             api.publish(critic, TERROR_ID, "MOVIE");
@@ -315,7 +330,60 @@ class OnboardingAndSuggestedCriticsApiTests {
         api.put("/api/users/me/preferences", nuevo, selections(selection(1, "MOVIE", 27)))
                 .andExpect(status().isOk());
         api.get("/api/users/me/suggested-critics", nuevo)
-                .andExpect(jsonPath("$", hasSize(lessThanOrEqualTo(8))))
-                .andExpect(jsonPath("$", hasSize(8)));
+                .andExpect(jsonPath("$", hasSize(5)));
+    }
+
+    // ------------------------------------------------------------------ gustos que se afinan al valorar
+
+    @Test
+    void suggestedCriticsAdaptWhenTheUserRatesRecommendationsPositively() throws Exception {
+        Session ana = api.register("ana_t7");
+        Session beto = api.register("beto_d7");
+        Session lector = api.register("lector_s7");
+        Session nuevo = api.register("nuevo_s7");
+        long terror = api.publish(ana, TERROR_ID, "MOVIE");
+        api.rate(lector, terror, 10);
+        api.rate(lector, api.publish(beto, DRAMA_ID, "MOVIE"), 10);
+
+        api.put("/api/users/me/preferences", nuevo, selections(selection(1, "MOVIE", 18)))
+                .andExpect(status().isOk());
+        api.get("/api/users/me/suggested-critics", nuevo)
+                .andExpect(jsonPath("$[*].username", contains("beto_d7")));
+
+        // Una nota baja no cambia los gustos
+        api.rate(nuevo, terror, 3);
+        api.get("/api/users/me/suggested-critics", nuevo)
+                .andExpect(jsonPath("$[*].username", not(hasItem("ana_t7"))));
+
+        // Al cambiarla a positiva aparece el crítico de terror
+        api.rate(nuevo, terror, 9);
+        api.get("/api/users/me/suggested-critics", nuevo)
+                .andExpect(jsonPath("$[*].username", hasItem("ana_t7")))
+                .andExpect(jsonPath("$[*].username", hasItem("beto_d7")));
+
+        // Y al retirar la valoración vuelve a desaparecer
+        api.delete("/api/recommendations/" + terror + "/ratings", nuevo);
+        api.get("/api/users/me/suggested-critics", nuevo)
+                .andExpect(jsonPath("$[*].username", not(hasItem("ana_t7"))));
+    }
+
+    @Test
+    void withoutOnboardingPreferencesPositiveRatingsAlreadyPersonaliseTheSuggestions() throws Exception {
+        Session ana = api.register("ana_t8");
+        Session beto = api.register("beto_d8");
+        Session lector = api.register("lector_s8");
+        Session nuevo = api.register("nuevo_s8");
+        long terror = api.publish(ana, TERROR_ID, "MOVIE");
+        api.rate(lector, terror, 10);
+        api.rate(lector, api.publish(beto, DRAMA_ID, "MOVIE"), 10);
+
+        // Sin gustos ni valoraciones: ranking global, con los dos
+        api.get("/api/users/me/suggested-critics", nuevo)
+                .andExpect(jsonPath("$[*].username", hasItem("beto_d8")));
+
+        // Tras valorar bien una de terror, solo los críticos de terror
+        api.rate(nuevo, terror, 8);
+        api.get("/api/users/me/suggested-critics", nuevo)
+                .andExpect(jsonPath("$[*].username", contains("ana_t8")));
     }
 }

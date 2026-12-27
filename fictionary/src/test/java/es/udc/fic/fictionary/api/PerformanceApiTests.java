@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -277,6 +278,69 @@ class PerformanceApiTests {
         assertEquals(0, serverErrors.get(), "Las valoraciones concurrentes no deben dar 5xx");
         assertEquals(accepted.get(), (int) count,
                 "El contador de valoraciones debe coincidir con las valoraciones aceptadas");
+    }
+
+    /**
+     * Valoraciones simultáneas a recomendaciones DISTINTAS del mismo curador: cada una bloquea
+     * solo su recomendación, así que sin bloquear también al curador el recálculo de su total
+     * podía pisarse y quedar sin incluir alguna contribución. Al final, los Critic Points del
+     * curador deben ser exactamente la suma de las contribuciones de sus recomendaciones.
+     */
+    @Test
+    void concurrentRatingsOnDifferentRecommendationsOfTheSameCuratorKeepCriticPointsConsistent()
+            throws Exception {
+        int recs = 12;
+        int[] roundScores = {9, 7, 10, 8, 9};
+        Session curator = api.register("perf_curador_multi");
+        List<Long> recIds = new ArrayList<>();
+        List<Session> raters = new ArrayList<>();
+        for (int i = 0; i < recs; i++) {
+            recIds.add(api.publish(curator, BASE_TMDB_ID + i, "MOVIE"));
+            raters.add(api.register("perf_votante_multi_" + i));
+        }
+
+        AtomicInteger serverErrors = new AtomicInteger();
+        ExecutorService pool = Executors.newFixedThreadPool(recs);
+        try {
+            for (int score : roundScores) {
+                // La barrera hace que los 12 votantes lancen su valoración a la vez en cada ronda
+                CyclicBarrier barrier = new CyclicBarrier(recs);
+                List<Callable<Void>> jobs = new ArrayList<>();
+                for (int i = 0; i < recs; i++) {
+                    final int idx = i;
+                    jobs.add(() -> {
+                        barrier.await(30, TimeUnit.SECONDS);
+                        int code = api.rateRaw(raters.get(idx), recIds.get(idx), score)
+                                .andReturn().getResponse().getStatus();
+                        if (code >= 500) serverErrors.incrementAndGet();
+                        return null;
+                    });
+                }
+                for (Future<Void> f : pool.invokeAll(jobs, 2, TimeUnit.MINUTES)) {
+                    f.get();
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        double sumOfContributions = 0;
+        for (long id : recIds) {
+            sumOfContributions += ApiTestSupport.number(
+                    api.get("/api/recommendations/" + id, null).andExpect(status().isOk()),
+                    "$.contribution");
+        }
+        double criticPoints = ApiTestSupport.number(
+                api.get("/api/users/" + curator.id() + "/profile", null).andExpect(status().isOk()),
+                "$.criticPoints");
+        log("Curador con %d recomendaciones valoradas a la vez: CP %.6f, suma de contribuciones %.6f"
+                .formatted(recs, criticPoints, sumOfContributions));
+        writeReport();
+        assertEquals(0, serverErrors.get(), "Las valoraciones concurrentes no deben dar 5xx");
+        assertTrue(sumOfContributions > 0, "La prueba necesita contribuciones positivas");
+        assertEquals(sumOfContributions, criticPoints, 1e-9,
+                "Los Critic Points del curador deben ser la suma de las contribuciones de todas "
+                        + "sus recomendaciones");
     }
 
     // ------------------------------------------------------------------ utilidades

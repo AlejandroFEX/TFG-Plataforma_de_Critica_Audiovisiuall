@@ -36,6 +36,14 @@ public interface RecommendationRepository extends JpaRepository<Recommendation, 
     List<Recommendation> findByCuratorAndGenres(@Param("curatorId") Long curatorId,
                                                 @Param("genres") List<Integer> genres);
 
+    /** Suma de contribuciones de las recomendaciones de un crítico en los géneros indicados. */
+    @Query("select coalesce(sum(r.contribution), 0.0) from Recommendation r "
+            + "where r.curator.id = :curatorId "
+            + "and r.title.id in (select t.id from Title t join t.genres g "
+            + "where g.tmdbGenreId in :genres)")
+    double sumContributionByCuratorAndGenres(@Param("curatorId") Long curatorId,
+                                             @Param("genres") List<Integer> genres);
+
     /** Géneros en los que ha publicado un crítico: (id TMDB, nombre, nº de recomendaciones). */
     @Query("select g.tmdbGenreId, g.name, count(r) from Recommendation r "
             + "join r.title t join t.genres g where r.curator.id = :curatorId "

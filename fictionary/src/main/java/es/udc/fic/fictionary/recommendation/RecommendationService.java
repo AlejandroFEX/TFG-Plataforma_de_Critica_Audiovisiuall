@@ -10,6 +10,7 @@ import es.udc.fic.fictionary.common.NotFoundException;
 import es.udc.fic.fictionary.ranking.ContributionCalculator;
 import es.udc.fic.fictionary.ranking.PopularityInfo;
 import es.udc.fic.fictionary.recommendation.dto.CuratorGenreResponse;
+import es.udc.fic.fictionary.recommendation.dto.GenrePointsResponse;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationResponse;
 import es.udc.fic.fictionary.recommendation.dto.TitleRecommendationsResponse;
 import es.udc.fic.fictionary.user.User;
@@ -137,6 +138,17 @@ public class RecommendationService {
                 .toList();
     }
 
+    /** CP del crítico en esos géneros (suma de contribuciones, mínimo 0, como los CP totales). */
+    @Transactional(readOnly = true)
+    public GenrePointsResponse pointsByGenres(Long userId, List<Integer> genres) {
+        if (genres == null || genres.isEmpty()) {
+            return new GenrePointsResponse(userRepository.findById(userId)
+                    .map(User::getCriticPoints).orElse(0.0));
+        }
+        double sum = recommendationRepository.sumContributionByCuratorAndGenres(userId, genres);
+        return new GenrePointsResponse(Math.max(0.0, sum));
+    }
+
     /** Géneros en los que el crítico ha recomendado, de más a menos recomendaciones. */
     @Transactional(readOnly = true)
     public List<CuratorGenreResponse> genresOfCurator(Long userId) {
@@ -174,7 +186,9 @@ public class RecommendationService {
     }
 
     public void delete(Long curatorId, Long recommendationId) {
-        Recommendation recommendation = recommendationRepository.findById(recommendationId)
+        // Mismo orden de bloqueos que rate/unrate (primero la recomendación, luego el curador)
+        // para evitar interbloqueos.
+        Recommendation recommendation = recommendationRepository.findByIdForUpdate(recommendationId)
                 .orElseThrow(() -> new NotFoundException(
                         "Recomendación no encontrada: " + recommendationId));
         if (!recommendation.getCurator().getId().equals(curatorId)) {
@@ -195,6 +209,10 @@ public class RecommendationService {
     }
 
     private void recalculateCriticPoints(User curator) {
+        // Bloquea al curador antes de sumar: así las transacciones que tocan recomendaciones
+        // distintas del mismo curador recalculan el total de una en una y cada una ve ya
+        // confirmada la contribución de la anterior (si no, la última en confirmar la pisaba).
+        userRepository.findByIdForUpdate(curator.getId());
         double total = recommendationRepository
                 .findByCuratorIdOrderByCreatedAtDesc(curator.getId())
                 .stream()

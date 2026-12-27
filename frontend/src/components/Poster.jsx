@@ -1,7 +1,7 @@
 const SIZES = {
-  sm: 'w-14',
-  md: 'w-20 sm:w-24',
-  lg: 'w-32 sm:w-44',
+  sm: 'w-16',
+  md: 'w-20 sm:w-28',
+  lg: 'w-32 sm:w-48',
 }
 
 /** Póster con proporción 2:3; si no hay imagen, un hueco neutro. */
@@ -14,7 +14,7 @@ export default function Poster({ url, title, size = 'md' }) {
         src={url}
         alt={title}
         loading="lazy"
-        className={`${sizeClass} aspect-[2/3] shrink-0 rounded object-cover ring-1 ring-black/10`}
+        className={`${sizeClass} aspect-[2/3] shrink-0 rounded-md object-cover shadow-sm ring-1 ring-black/10`}
       />
     )
   }

@@ -15,6 +15,12 @@ export const getRecommendationsByUser = (userId, genres = []) =>
     params: genres.length ? { genre: genres.join(',') } : undefined,
   })
 
+/** CP del crítico contando solo esos géneros (sin géneros: sus CP totales). */
+export const getCuratorPoints = (userId, genres = []) =>
+  client.get(`/recommendations/users/${userId}/points`, {
+    params: genres.length ? { genre: genres.join(',') } : undefined,
+  })
+
 /** Géneros en los que ha recomendado un crítico, con el número de recomendaciones. */
 export const getCuratorGenres = (userId) =>
   client.get(`/recommendations/users/${userId}/genres`)

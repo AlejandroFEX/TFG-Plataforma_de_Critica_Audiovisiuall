@@ -89,19 +89,19 @@ export default function FeedPage() {
   }
 
   return (
-    <div className="page" style={{ maxWidth: '64rem' }}>
-     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+    <div className="page-wide">
+     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0">
       <div className="mb-5 flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold">Tu feed</h1>
+          <h1 className="text-4xl font-semibold">Tu feed</h1>
           {data && (
-            <p className="mt-0.5 text-xs text-ink-faint">
+            <p className="mt-1 text-sm text-ink-faint">
               {data.length} {data.length === 1 ? 'recomendación' : 'recomendaciones'}
             </p>
           )}
         </div>
-        <div className="w-44">
+        <div className="w-52">
           <select
             value={filters.sortBy}
             onChange={e => update('sortBy', e.target.value)}
@@ -124,7 +124,7 @@ export default function FeedPage() {
             <button
               key={value}
               onClick={() => update('mediaType', value)}
-              className={`rounded px-3 py-1 text-sm transition-colors ${
+              className={`rounded-md px-4 py-1.5 text-[15px] transition-colors ${
                 filters.mediaType === value
                   ? 'bg-ink text-white'
                   : 'text-ink-soft hover:text-ink'
@@ -251,7 +251,7 @@ export default function FeedPage() {
       )}
       </div>
 
-      <aside className="lg:sticky lg:top-20 lg:self-start">
+      <aside className="lg:sticky lg:top-24 lg:self-start">
         <SuggestedCritics />
       </aside>
      </div>

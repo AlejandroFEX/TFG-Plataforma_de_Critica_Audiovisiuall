@@ -1,7 +1,8 @@
 const SIZES = {
-  sm: 'h-7 w-7 text-[11px]',
-  md: 'h-10 w-10 text-sm',
-  lg: 'h-20 w-20 text-2xl',
+  sm: 'h-8 w-8 text-xs',
+  md: 'h-12 w-12 text-base',
+  xl: 'h-14 w-14 text-lg',
+  lg: 'h-22 w-22 text-2xl',
 }
 
 /** Foto de perfil, o las iniciales del usuario si no tiene. */

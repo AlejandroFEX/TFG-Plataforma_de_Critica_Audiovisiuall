@@ -30,18 +30,21 @@ import java.util.concurrent.ThreadLocalRandom;
 @Transactional
 public class OnboardingService {
 
-    static final int MOVIES_SHOWN = 9;
-    static final int SERIES_SHOWN = 3;
+    static final int TOTAL_SHOWN = 30;
+    static final int MOVIES_SHOWN = 21;
+    static final int SERIES_SHOWN = 9;
+    static final int MOVIE_PAGES = 3;
+    static final int SERIES_PAGES = 2;
 
     /** Páginas de TMDB (ordenado por popularidad) de las que se sortea: ni los éxitos más obvios ni lo desconocido. */
     static final int FIRST_PAGE = 2;
     static final int LAST_PAGE = 12;
 
-    /** Géneros que se tienen en cuenta para sugerir críticos. */
-    static final int TOP_GENRES = 3;
-
     /** Críticos sugeridos que se devuelven como máximo. */
-    public static final int MAX_SUGGESTED = 8;
+    public static final int MAX_SUGGESTED = 5;
+
+    /** Nota mínima con la que una valoración cuenta como «me ha gustado» para afinar los gustos. */
+    public static final int MIN_POSITIVE_SCORE = 7;
 
     private final TmdbClient tmdbClient;
     private final PreferenceRepository preferenceRepository;
@@ -66,43 +69,60 @@ public class OnboardingService {
 
     // ------------------------------------------------------------------ títulos al azar
 
+    /**
+     * 30 títulos al azar para 3 pantallas de 10: salen de varias páginas distintas de TMDB
+     * (medianamente populares) y no se repite ninguno.
+     */
     @Transactional(readOnly = true)
     public List<OnboardingTitleResponse> randomTitles() {
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        List<OnboardingTitleResponse> movies = new ArrayList<>();
-        List<OnboardingTitleResponse> series = new ArrayList<>();
+        List<Integer> pages = new ArrayList<>();
+        for (int p = FIRST_PAGE; p <= LAST_PAGE; p++) pages.add(p);
+        Collections.shuffle(pages, random);
 
-        TmdbPage<TmdbMovieDto> moviePage =
-                tmdbClient.moviePage(null, null, false, randomPage(random));
-        if (moviePage != null && moviePage.results() != null) {
-            for (TmdbMovieDto m : moviePage.results()) {
+        Map<String, OnboardingTitleResponse> movies = new LinkedHashMap<>();
+        for (int i = 0; i < MOVIE_PAGES; i++) {
+            TmdbPage<TmdbMovieDto> page = tmdbClient.moviePage(null, null, false, pages.get(i));
+            if (page == null || page.results() == null) continue;
+            for (TmdbMovieDto m : page.results()) {
                 if (usable(m.posterPath(), m.genreIds())) {
-                    movies.add(new OnboardingTitleResponse(m.id(), MediaType.MOVIE, m.title(),
-                            tmdbClient.buildPosterUrl(m.posterPath()), m.releaseDate(), m.genreIds()));
+                    movies.putIfAbsent("M" + m.id(), new OnboardingTitleResponse(m.id(),
+                            MediaType.MOVIE, m.title(), tmdbClient.buildPosterUrl(m.posterPath()),
+                            m.releaseDate(), m.genreIds()));
                 }
             }
         }
-        TmdbPage<TmdbTvDto> tvPage = tmdbClient.tvPage(null, null, false, randomPage(random));
-        if (tvPage != null && tvPage.results() != null) {
-            for (TmdbTvDto t : tvPage.results()) {
+        Map<String, OnboardingTitleResponse> series = new LinkedHashMap<>();
+        for (int i = MOVIE_PAGES; i < MOVIE_PAGES + SERIES_PAGES; i++) {
+            TmdbPage<TmdbTvDto> page = tmdbClient.tvPage(null, null, false, pages.get(i));
+            if (page == null || page.results() == null) continue;
+            for (TmdbTvDto t : page.results()) {
                 if (usable(t.posterPath(), t.genreIds())) {
-                    series.add(new OnboardingTitleResponse(t.id(), MediaType.TV, t.name(),
-                            tmdbClient.buildPosterUrl(t.posterPath()), t.firstAirDate(), t.genreIds()));
+                    series.putIfAbsent("T" + t.id(), new OnboardingTitleResponse(t.id(),
+                            MediaType.TV, t.name(), tmdbClient.buildPosterUrl(t.posterPath()),
+                            t.firstAirDate(), t.genreIds()));
                 }
             }
         }
-        Collections.shuffle(movies, random);
-        Collections.shuffle(series, random);
+        List<OnboardingTitleResponse> movieList = new ArrayList<>(movies.values());
+        List<OnboardingTitleResponse> seriesList = new ArrayList<>(series.values());
+        Collections.shuffle(movieList, random);
+        Collections.shuffle(seriesList, random);
 
         List<OnboardingTitleResponse> result = new ArrayList<>();
-        result.addAll(movies.subList(0, Math.min(MOVIES_SHOWN, movies.size())));
-        result.addAll(series.subList(0, Math.min(SERIES_SHOWN, series.size())));
+        result.addAll(movieList.subList(0, Math.min(MOVIES_SHOWN, movieList.size())));
+        result.addAll(seriesList.subList(0, Math.min(SERIES_SHOWN, seriesList.size())));
+        // Si faltan de un tipo, se completa con el otro hasta TOTAL_SHOWN
+        List<OnboardingTitleResponse> rest = new ArrayList<>();
+        rest.addAll(movieList.subList(Math.min(MOVIES_SHOWN, movieList.size()), movieList.size()));
+        rest.addAll(seriesList.subList(Math.min(SERIES_SHOWN, seriesList.size()), seriesList.size()));
+        Collections.shuffle(rest, random);
+        for (OnboardingTitleResponse extra : rest) {
+            if (result.size() >= TOTAL_SHOWN) break;
+            result.add(extra);
+        }
         Collections.shuffle(result, random);
         return result;
-    }
-
-    private static int randomPage(ThreadLocalRandom random) {
-        return random.nextInt(FIRST_PAGE, LAST_PAGE + 1);
     }
 
     private static boolean usable(String posterPath, List<Integer> genreIds) {
@@ -145,14 +165,24 @@ public class OnboardingService {
     // ------------------------------------------------------------------ críticos sugeridos
 
     /**
-     * Críticos con más Critic Points en los géneros preferidos del usuario (como mucho los 3
-     * de más peso), sin él mismo ni los que ya sigue. Sin preferencias: el ranking global.
+     * Géneros que gustan al usuario: los que eligió en el onboarding más los de las
+     * recomendaciones que ha valorado positivamente. Se actualiza con cada valoración.
+     */
+    private List<Integer> tasteGenres(long userId) {
+        Map<Integer, Integer> combined = new LinkedHashMap<>(preferenceRepository.weights(userId));
+        preferenceRepository.positiveRatingGenreWeights(userId, MIN_POSITIVE_SCORE)
+                .forEach((genreId, weight) -> combined.merge(genreId, weight, Integer::sum));
+        return List.copyOf(combined.keySet());
+    }
+
+    /**
+     * Críticos con más Critic Points en los géneros que gustan al usuario (los elegidos al
+     * registrarse y los de lo que valora bien), sin él mismo ni los que ya sigue. Basta con que un crítico tenga una recomendación de UNO de esos géneros
+     * (no hacen falta todos). Sin gustos conocidos: el ranking global.
      */
     @Transactional(readOnly = true)
     public List<RankingEntryResponse> suggestedCritics(long userId) {
-        List<Integer> topGenres = preferenceRepository.weights(userId).keySet().stream()
-                .limit(TOP_GENRES)
-                .toList();
+        List<Integer> topGenres = tasteGenres(userId);
         List<RankingEntryResponse> candidates = topGenres.isEmpty()
                 ? criticRankingService.rank(List.of(), "any")
                 : criticRankingRepository.rankByGenres(

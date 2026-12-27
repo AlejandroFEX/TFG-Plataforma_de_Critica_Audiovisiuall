@@ -90,7 +90,7 @@ export default function SearchPage() {
 
   return (
     <div className="page">
-      <h1 className="mb-5 text-3xl font-semibold">Buscar</h1>
+      <h1 className="mb-6 text-4xl font-semibold">Buscar</h1>
 
       {/* Pestañas */}
       <div className="mb-6 flex gap-6 border-b border-line">
@@ -182,15 +182,15 @@ export default function SearchPage() {
           {results?.length > 0 && (
             <ul className="panel divide-y divide-line">
               {results.map(title => (
-                <li key={`${title.mediaType}-${title.tmdbId}`} className="flex gap-4 p-4">
+                <li key={`${title.mediaType}-${title.tmdbId}`} className="flex gap-5 p-5">
                   <Link to={`/title/${title.mediaType}/${title.tmdbId}`} className="shrink-0">
-                    <Poster url={title.posterUrl} title={title.name} size="sm" />
+                    <Poster url={title.posterUrl} title={title.name} size="md" />
                   </Link>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="font-serif text-base font-semibold leading-snug [overflow-wrap:anywhere]"><Link to={`/title/${title.mediaType}/${title.tmdbId}`} className="hover:text-gem">
+                        <h3 className="font-serif text-xl font-semibold leading-snug [overflow-wrap:anywhere]"><Link to={`/title/${title.mediaType}/${title.tmdbId}`} className="hover:text-gem">
                           {title.name}
                           {title.releaseDate && (
                             <span className="font-normal text-ink-faint">

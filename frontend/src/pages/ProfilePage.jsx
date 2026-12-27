@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getProfile, uploadAvatar, updateProfile } from '../api/auth'
-import { getRecommendationsByUser, getCuratorGenres } from '../api/recommendations'
+import { getRecommendationsByUser, getCuratorGenres, getCuratorPoints } from '../api/recommendations'
 import { follow, unfollow, isFollowing, getFollowers, getFollowing } from '../api/social'
 import { useAuth } from '../context/AuthContext'
 import RecommendationCard from '../components/RecommendationCard'
@@ -53,6 +53,13 @@ export default function ProfilePage() {
   } = useQuery({
     queryKey: ['recommendations', userId, 'filtered', selectedGenres.join(',')],
     queryFn: () => getRecommendationsByUser(userId, selectedGenres).then(r => r.data),
+    enabled: selectedGenres.length > 0,
+  })
+
+  // Critic Points contando solo los géneros filtrados
+  const { data: genrePoints } = useQuery({
+    queryKey: ['recommendations', userId, 'points', selectedGenres.join(',')],
+    queryFn: () => getCuratorPoints(userId, selectedGenres).then(r => r.data),
     enabled: selectedGenres.length > 0,
   })
 
@@ -143,7 +150,14 @@ export default function ProfilePage() {
     )
   }
 
-  const gems = recommendations?.filter(r => r.hiddenGem).length ?? 0
+  const filtering = selectedGenres.length > 0
+  const shownRecs = filtering ? filteredRecs : recommendations
+  const gems = shownRecs?.filter(r => r.hiddenGem).length ?? 0
+  const shownPoints = filtering && genrePoints ? genrePoints.criticPoints : profile.criticPoints
+  const filterNames = (curatorGenres ?? [])
+    .filter(g => selectedGenres.includes(g.genreId))
+    .map(g => g.name)
+    .join(' · ')
 
   return (
     <div className="page">
@@ -197,9 +211,11 @@ export default function ProfilePage() {
 
             <p className="mt-3 flex items-baseline gap-2">
               <span className="font-serif text-2xl font-semibold tabular-nums text-gem">
-                {profile.criticPoints.toFixed(2)}
+                {shownPoints.toFixed(2)}
               </span>
-              <span className="label-caps">Critic Points</span>
+              <span className="label-caps">
+                {filtering ? `Critic Points en ${filterNames || 'estos géneros'}` : 'Critic Points'}
+              </span>
             </p>
 
             <div className="mt-3">
@@ -260,7 +276,7 @@ export default function ProfilePage() {
         >
           <div className="py-3">
             <p className="font-serif text-xl font-semibold tabular-nums">
-              {recommendations?.length ?? 0}
+              {shownRecs?.length ?? 0}
             </p>
             <p className="label-caps">Recomendaciones</p>
           </div>

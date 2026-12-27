@@ -2,6 +2,7 @@ package es.udc.fic.fictionary.recommendation;
 
 import es.udc.fic.fictionary.catalog.MediaType;
 import es.udc.fic.fictionary.recommendation.dto.CuratorGenreResponse;
+import es.udc.fic.fictionary.recommendation.dto.GenrePointsResponse;
 import es.udc.fic.fictionary.recommendation.dto.RatingRequest;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationRequest;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationResponse;
@@ -87,6 +88,16 @@ public class RecommendationController {
                 : genres.stream().filter(java.util.Objects::nonNull).distinct().limit(10).toList();
         return ResponseEntity.ok(myRatings.apply(
                 viewerId(userDetails), recommendationService.getByUser(userId, ids)));
+    }
+
+    /** CP de un crítico contando solo los géneros de ?genre=27,18 (sin género: sus CP totales). */
+    @GetMapping("/users/{userId}/points")
+    public ResponseEntity<GenrePointsResponse> getPointsOfUser(
+            @PathVariable Long userId,
+            @RequestParam(name = "genre", required = false) List<Integer> genres) {
+        List<Integer> ids = genres == null ? List.of()
+                : genres.stream().filter(java.util.Objects::nonNull).distinct().limit(10).toList();
+        return ResponseEntity.ok(recommendationService.pointsByGenres(userId, ids));
     }
 
     /** Géneros en los que ha recomendado un crítico (para los filtros de su perfil). */

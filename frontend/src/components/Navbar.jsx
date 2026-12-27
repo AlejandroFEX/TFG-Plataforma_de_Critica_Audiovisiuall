@@ -27,16 +27,16 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
         <Link
           to="/feed"
-          className="flex items-center gap-2 font-serif text-xl font-semibold tracking-tight"
+          className="flex items-center gap-2 font-serif text-2xl font-semibold tracking-tight"
         >
-          <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-gem" />
+          <span aria-hidden className="h-3 w-3 rounded-full bg-gem" />
           Fictionary
         </Link>
 
-        <nav className="flex items-center gap-5 text-sm">
+        <nav className="flex items-center gap-7 text-base">
           {user && <NavLink to="/feed" className={linkClass}>Feed</NavLink>}
           <NavLink to="/search" className={linkClass}>Buscar</NavLink>
           <NavLink to="/ranking" className={linkClass}>Ranking</NavLink>

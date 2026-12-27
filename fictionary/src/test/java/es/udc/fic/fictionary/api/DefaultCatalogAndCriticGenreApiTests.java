@@ -225,4 +225,35 @@ class DefaultCatalogAndCriticGenreApiTests {
         api.get("/api/recommendations/users/" + nadie.id() + "/genres", null)
                 .andExpect(jsonPath("$", hasSize(0)));
     }
+
+    @Test
+    void criticPointsCanBeRestrictedToAGenre() throws Exception {
+        Session ana = api.register("ana_pts");
+        Session lector = api.register("lector_pts");
+        Session lector2 = api.register("lector_pts2");
+        long terror = api.publish(ana, TERROR_ID, "MOVIE");
+        long drama = api.publish(ana, DRAMA_ID, "MOVIE");
+        api.rate(lector, terror, 10);
+        api.rate(lector2, terror, 9);
+        api.rate(lector, drama, 7);
+
+        String base = "/api/recommendations/users/" + ana.id() + "/points";
+        double total = ApiTestSupport.number(
+                api.get("/api/users/" + ana.id() + "/profile", null).andExpect(status().isOk()),
+                "$.criticPoints");
+        double terrorPts = ApiTestSupport.number(
+                api.get(base + "?genre=27", null).andExpect(status().isOk()), "$.criticPoints");
+        double dramaPts = ApiTestSupport.number(
+                api.get(base + "?genre=18", null).andExpect(status().isOk()), "$.criticPoints");
+        double both = ApiTestSupport.number(api.get(base + "?genre=27,18", null), "$.criticPoints");
+        double none = ApiTestSupport.number(api.get(base + "?genre=878", null), "$.criticPoints");
+        double unfiltered = ApiTestSupport.number(api.get(base, null), "$.criticPoints");
+
+        org.junit.jupiter.api.Assertions.assertTrue(terrorPts > 0 && dramaPts > 0);
+        org.junit.jupiter.api.Assertions.assertTrue(terrorPts < total && dramaPts < total);
+        org.junit.jupiter.api.Assertions.assertEquals(total, terrorPts + dramaPts, 1e-6);
+        org.junit.jupiter.api.Assertions.assertEquals(total, both, 1e-6);
+        org.junit.jupiter.api.Assertions.assertEquals(0.0, none, 1e-9);
+        org.junit.jupiter.api.Assertions.assertEquals(total, unfiltered, 1e-6);
+    }
 }

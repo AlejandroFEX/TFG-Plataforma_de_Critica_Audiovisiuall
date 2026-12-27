@@ -44,25 +44,25 @@ export default function RecommendationCard({ rec, onRated }) {
   const undo = () => run(() => unrateRecommendation(rec.id))
 
   return (
-    <article className="p-5">
-      <div className="flex gap-4">
+    <article className="p-6">
+      <div className="flex gap-5">
         <Link to={titleUrl} className="shrink-0" title="Ver la ficha de la película">
           <Poster url={rec.posterUrl} title={rec.titleName} />
         </Link>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <h3 className="font-serif text-lg font-semibold leading-snug [overflow-wrap:anywhere]">
+            <h3 className="font-serif text-xl font-semibold leading-snug [overflow-wrap:anywhere]">
               <Link to={titleUrl} className="hover:text-gem">{rec.titleName}</Link>
             </h3>
             {rec.hiddenGem && <span className="chip chip-gem">◆ Joya oculta</span>}
           </div>
-          <p className="mt-0.5 text-xs text-ink-faint">
+          <p className="mt-1 text-sm text-ink-faint">
             {rec.mediaType === 'MOVIE' ? 'Película' : 'Serie'} · Popularidad{' '}
             {rec.popularitySnapshot.toFixed(1)}
           </p>
 
-          <p className="mt-3 whitespace-pre-line text-[15px] [overflow-wrap:anywhere]">
+          <p className="mt-3 whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]">
             {rec.text}
           </p>
 
@@ -71,8 +71,8 @@ export default function RecommendationCard({ rec, onRated }) {
               to={`/profile/${rec.curatorId}`}
               className="group flex min-w-0 items-center gap-2"
             >
-              <Avatar src={rec.curatorAvatarUrl} name={rec.curatorUsername} size="sm" />
-              <span className="min-w-0 text-xs">
+              <Avatar src={rec.curatorAvatarUrl} name={rec.curatorUsername} size="md" />
+              <span className="min-w-0 text-sm">
                 <span className="block truncate font-medium group-hover:text-gem">
                   {rec.curatorUsername}
                 </span>
@@ -82,7 +82,7 @@ export default function RecommendationCard({ rec, onRated }) {
               </span>
             </Link>
 
-            <div className="flex items-center gap-3 text-xs">
+            <div className="flex items-center gap-3 text-sm">
               {rec.ratingCount > 0 ? (
                 <span className="text-ink-soft">
                   <span className="text-star">★</span>{' '}
@@ -98,7 +98,7 @@ export default function RecommendationCard({ rec, onRated }) {
               {!isOwn && user && (
                 <button
                   onClick={() => setOpen(o => !o)}
-                  className="btn btn-secondary !px-3 !py-1 text-xs"
+                  className="btn btn-secondary !px-4 !py-1.5"
                 >
                   {rec.myScore ? `Tu nota: ${rec.myScore}` : 'Valorar'}
                 </button>
@@ -121,7 +121,7 @@ export default function RecommendationCard({ rec, onRated }) {
                   type="button"
                   disabled={busy}
                   onClick={() => submit(n)}
-                  className={`h-7 w-7 rounded border text-xs font-medium transition-colors disabled:opacity-50 ${
+                  className={`h-9 w-9 rounded-lg border text-sm font-medium transition-colors disabled:opacity-50 ${
                     rec.myScore === n
                       ? 'border-ink bg-ink text-white'
                       : 'border-line text-ink-soft hover:border-ink hover:text-ink'
@@ -135,7 +135,7 @@ export default function RecommendationCard({ rec, onRated }) {
                   type="button"
                   disabled={busy}
                   onClick={undo}
-                  className="ml-2 text-xs text-danger hover:underline disabled:opacity-50"
+                  className="ml-2 text-sm text-danger hover:underline disabled:opacity-50"
                 >
                   Quitar mi valoración
                 </button>
@@ -143,7 +143,7 @@ export default function RecommendationCard({ rec, onRated }) {
             </div>
           )}
 
-          {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+          {error && <p className="mt-2 text-sm text-danger">{error}</p>}
         </div>
       </div>
     </article>

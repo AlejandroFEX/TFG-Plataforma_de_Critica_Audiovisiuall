@@ -32,6 +32,32 @@ public class PreferenceRepository {
         return result;
     }
 
+    /**
+     * id de género de TMDB -> nº de recomendaciones de ese género que el usuario ha valorado con
+     * {@code minScore} o más. Es el gusto que el usuario va demostrando al valorar.
+     */
+    @SuppressWarnings("unchecked")
+    public Map<Integer, Integer> positiveRatingGenreWeights(long userId, int minScore) {
+        List<Object[]> rows = em.createNativeQuery("""
+                SELECT g.tmdb_genre_id, COUNT(*)
+                  FROM rating ra
+                  JOIN recommendation r ON r.id = ra.recommendation_id
+                  JOIN title_genre tg ON tg.title_id = r.title_id
+                  JOIN genre g ON g.id = tg.genre_id
+                 WHERE ra.rater_id = :userId AND ra.score >= :minScore
+                 GROUP BY g.tmdb_genre_id
+                 ORDER BY COUNT(*) DESC, g.tmdb_genre_id ASC
+                """)
+                .setParameter("userId", userId)
+                .setParameter("minScore", minScore)
+                .getResultList();
+        Map<Integer, Integer> result = new LinkedHashMap<>();
+        for (Object[] row : rows) {
+            result.put(((Number) row[0]).intValue(), ((Number) row[1]).intValue());
+        }
+        return result;
+    }
+
     public boolean isCompleted(long userId) {
         Number count = (Number) em.createNativeQuery(
                         "SELECT count(*) FROM user_onboarding WHERE user_id = :userId")

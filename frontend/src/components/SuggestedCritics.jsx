@@ -25,11 +25,10 @@ export default function SuggestedCritics() {
   })
 
   const names = new Map((genres ?? []).map(g => [g.id, g.name]))
-  const topGenres = (preferences?.genres ?? [])
-    .slice(0, 3)
-    .map(g => names.get(g.genreId))
-    .filter(Boolean)
-  const genreParam = (preferences?.genres ?? []).slice(0, 3).map(g => g.genreId).join(',')
+  const chosen = preferences?.genres ?? []
+  const chosenNames = chosen.map(g => names.get(g.genreId)).filter(Boolean)
+  // El perfil del crítico se abre filtrado por los géneros elegidos (el servidor admite hasta 10)
+  const genreParam = chosen.slice(0, 10).map(g => g.genreId).join(',')
 
   async function handleFollow(id) {
     try {
@@ -43,43 +42,52 @@ export default function SuggestedCritics() {
   }
 
   return (
-    <section className="panel p-4" aria-label="Críticos recomendados">
-      <h2 className="label-caps mb-1">Críticos para ti</h2>
-      {topGenres.length > 0 ? (
-        <p className="mb-3 text-xs text-ink-faint">Según tus géneros: {topGenres.join(' · ')}</p>
-      ) : (
-        <p className="mb-3 text-xs text-ink-faint">
-          {preferences?.completed
-            ? 'Los mejores críticos de la plataforma.'
-            : 'Elige tus gustos para afinar las sugerencias.'}
-        </p>
-      )}
+    <section className="panel overflow-hidden" aria-label="Críticos recomendados">
+      <div className="border-b border-line px-5 py-4">
+        <h2 className="font-serif text-xl font-semibold">Críticos para ti</h2>
+        {chosenNames.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {chosenNames.slice(0, 6).map(n => (
+              <span key={n} className="chip chip-gem">{n}</span>
+            ))}
+            {chosenNames.length > 6 && (
+              <span className="chip">+{chosenNames.length - 6}</span>
+            )}
+          </div>
+        ) : (
+          <p className="mt-1 text-sm text-ink-faint">
+            {preferences?.completed
+              ? 'Los mejores críticos de la plataforma.'
+              : 'Elige tus gustos para afinar las sugerencias.'}
+          </p>
+        )}
+      </div>
 
-      {isLoading && <p className="py-4 text-center text-xs text-ink-faint">Cargando…</p>}
+      {isLoading && <p className="px-5 py-6 text-center text-sm text-ink-faint">Cargando…</p>}
       {!isLoading && critics?.length === 0 && (
-        <p className="py-2 text-xs text-ink-soft">
+        <p className="px-5 py-5 text-sm text-ink-soft">
           Aún no hay críticos para estos géneros. ¡Sé el primero en recomendar!
         </p>
       )}
 
-      <ul className="space-y-3">
+      <ul className="divide-y divide-line">
         {critics?.map(critic => (
-          <li key={critic.id} className="flex items-center gap-3">
+          <li key={critic.id} className="flex items-center gap-4 px-5 py-4">
             <Link
               to={`/profile/${critic.id}${genreParam ? `?genre=${genreParam}` : ''}`}
-              className="flex min-w-0 flex-1 items-center gap-2.5 hover:text-gem"
+              className="flex min-w-0 flex-1 items-center gap-4 hover:text-gem"
             >
-              <Avatar src={critic.avatarUrl} name={critic.username} size="sm" />
+              <Avatar src={critic.avatarUrl} name={critic.username} size="xl" />
               <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{critic.username}</span>
-                <span className="block text-xs tabular-nums text-gem">
-                  {critic.criticPoints.toFixed(2)} CP
+                <span className="block truncate text-base font-medium">{critic.username}</span>
+                <span className="block text-base font-semibold tabular-nums text-gem">
+                  {critic.criticPoints.toFixed(2)} <span className="text-sm font-normal">CP</span>
                 </span>
               </span>
             </Link>
             <button
               onClick={() => handleFollow(critic.id)}
-              className="btn btn-secondary shrink-0 !px-2.5 !py-1 text-xs"
+              className="btn btn-primary shrink-0 !px-4 !py-1.5"
             >
               Seguir
             </button>
@@ -88,7 +96,10 @@ export default function SuggestedCritics() {
       </ul>
 
       {preferences && !preferences.completed && (
-        <Link to="/onboarding" className="mt-4 block text-xs font-medium text-gem hover:underline">
+        <Link
+          to="/onboarding"
+          className="block border-t border-line px-5 py-3 text-sm font-medium text-gem hover:bg-paper"
+        >
           Elegir mis gustos →
         </Link>
       )}

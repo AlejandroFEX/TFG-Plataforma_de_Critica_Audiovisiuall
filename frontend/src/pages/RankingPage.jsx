@@ -35,7 +35,7 @@ export default function RankingPage() {
 
   return (
     <div className="page">
-      <h1 className="text-3xl font-semibold">Ranking de críticos</h1>
+      <h1 className="text-4xl font-semibold">Ranking de críticos</h1>
       <p className="mb-6 mt-2 max-w-xl text-sm text-ink-soft">
         Los Critic Points premian a quien recomienda contenido poco conocido y bien
         valorado por los demás. Recomendar un éxito de taquilla suma mucho menos.
@@ -122,18 +122,18 @@ export default function RankingPage() {
             <li key={critic.id}>
               <Link
                 to={`/profile/${critic.id}${selected.length ? `?genre=${selected.join(',')}` : ''}`}
-                className="flex items-center gap-4 p-4 transition-colors hover:bg-paper"
+                className="flex items-center gap-5 p-5 transition-colors hover:bg-paper"
               >
                 <span
-                  className={`w-8 shrink-0 text-center font-serif text-2xl font-semibold tabular-nums ${
+                  className={`w-8 shrink-0 text-center font-serif text-3xl font-semibold tabular-nums ${
                     index < 3 ? 'text-ink' : 'text-ink-faint/60'
                   }`}
                 >
                   {index + 1}
                 </span>
-                <Avatar src={critic.avatarUrl} name={critic.username} />
+                <Avatar src={critic.avatarUrl} name={critic.username} size="xl" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium [overflow-wrap:anywhere]">
+                  <p className="text-lg font-medium [overflow-wrap:anywhere]">
                     {critic.username}
                   </p>
                   {critic.bio && (
