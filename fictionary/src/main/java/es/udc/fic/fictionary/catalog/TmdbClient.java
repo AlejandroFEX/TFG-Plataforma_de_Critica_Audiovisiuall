@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 
@@ -117,7 +118,8 @@ public class TmdbClient {
      * Una página de películas. Con texto usa /search; sin texto usa /discover
      * (opcionalmente por género y con las menos populares primero si niche).
      */
-    public TmdbPage<TmdbMovieDto> moviePage(String query, Integer genre, boolean niche, int page) {
+    public TmdbPage<TmdbMovieDto> moviePage(String query, Integer genre, boolean niche, int page,
+                                            LocalDate from, LocalDate to) {
         boolean search = query != null && !query.isBlank();
         try {
             MovieSearchResponse response = restClient.get()
@@ -128,9 +130,20 @@ public class TmdbClient {
                                 .queryParam("page", page);
                         if (search) {
                             uriBuilder.queryParam("query", query);
+                            // /search solo admite año; el rango exacto se aplica después en el servicio
+                            Integer year = sameYear(from, to);
+                            if (year != null) {
+                                uriBuilder.queryParam("primary_release_year", year);
+                            }
                         } else {
                             if (genre != null) {
                                 uriBuilder.queryParam("with_genres", genre);
+                            }
+                            if (from != null) {
+                                uriBuilder.queryParam("primary_release_date.gte", from);
+                            }
+                            if (to != null) {
+                                uriBuilder.queryParam("primary_release_date.lte", to);
                             }
                             uriBuilder.queryParam("sort_by", niche ? "popularity.asc" : "popularity.desc")
                                     .queryParam("vote_count.gte", niche ? NICHE_MIN_VOTES : 0);
@@ -149,8 +162,14 @@ public class TmdbClient {
         }
     }
 
+    /** Año común de las dos fechas, o null si falta alguna o son de años distintos. */
+    private static Integer sameYear(LocalDate from, LocalDate to) {
+        return from != null && to != null && from.getYear() == to.getYear() ? from.getYear() : null;
+    }
+
     /** Igual que {@link #moviePage} pero para series. */
-    public TmdbPage<TmdbTvDto> tvPage(String query, Integer genre, boolean niche, int page) {
+    public TmdbPage<TmdbTvDto> tvPage(String query, Integer genre, boolean niche, int page,
+                                      LocalDate from, LocalDate to) {
         boolean search = query != null && !query.isBlank();
         try {
             TvSearchResponse response = restClient.get()
@@ -161,9 +180,19 @@ public class TmdbClient {
                                 .queryParam("page", page);
                         if (search) {
                             uriBuilder.queryParam("query", query);
+                            Integer year = sameYear(from, to);
+                            if (year != null) {
+                                uriBuilder.queryParam("first_air_date_year", year);
+                            }
                         } else {
                             if (genre != null) {
                                 uriBuilder.queryParam("with_genres", genre);
+                            }
+                            if (from != null) {
+                                uriBuilder.queryParam("first_air_date.gte", from);
+                            }
+                            if (to != null) {
+                                uriBuilder.queryParam("first_air_date.lte", to);
                             }
                             uriBuilder.queryParam("sort_by", niche ? "popularity.asc" : "popularity.desc")
                                     .queryParam("vote_count.gte", niche ? NICHE_MIN_VOTES : 0);

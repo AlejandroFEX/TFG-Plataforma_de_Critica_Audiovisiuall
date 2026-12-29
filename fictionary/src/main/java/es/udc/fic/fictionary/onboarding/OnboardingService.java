@@ -82,7 +82,7 @@ public class OnboardingService {
 
         Map<String, OnboardingTitleResponse> movies = new LinkedHashMap<>();
         for (int i = 0; i < MOVIE_PAGES; i++) {
-            TmdbPage<TmdbMovieDto> page = tmdbClient.moviePage(null, null, false, pages.get(i));
+            TmdbPage<TmdbMovieDto> page = tmdbClient.moviePage(null, null, false, pages.get(i), null, null);
             if (page == null || page.results() == null) continue;
             for (TmdbMovieDto m : page.results()) {
                 if (usable(m.posterPath(), m.genreIds())) {
@@ -94,7 +94,7 @@ public class OnboardingService {
         }
         Map<String, OnboardingTitleResponse> series = new LinkedHashMap<>();
         for (int i = MOVIE_PAGES; i < MOVIE_PAGES + SERIES_PAGES; i++) {
-            TmdbPage<TmdbTvDto> page = tmdbClient.tvPage(null, null, false, pages.get(i));
+            TmdbPage<TmdbTvDto> page = tmdbClient.tvPage(null, null, false, pages.get(i), null, null);
             if (page == null || page.results() == null) continue;
             for (TmdbTvDto t : page.results()) {
                 if (usable(t.posterPath(), t.genreIds())) {

@@ -3,7 +3,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { invalidateRecommendationData } from '../api/invalidate'
-import { rateRecommendation, unrateRecommendation } from '../api/recommendations'
+import {
+  editRecommendation,
+  rateRecommendation,
+  unrateRecommendation,
+} from '../api/recommendations'
 import Avatar from './Avatar'
 import Poster from './Poster'
 
@@ -22,6 +26,8 @@ export default function RecommendationCard({ rec, onRated }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(rec.text)
 
   const isOwn = user?.id === rec.curatorId
   const titleUrl = `/title/${rec.mediaType}/${rec.tmdbId}`
@@ -38,6 +44,12 @@ export default function RecommendationCard({ rec, onRated }) {
     } finally {
       setBusy(false)
     }
+  }
+
+  async function saveText() {
+    if (draft.trim().length < 10) return
+    await run(() => editRecommendation(rec.id, draft))
+    setEditing(false)
   }
 
   const submit = (score) => run(() => rateRecommendation(rec.id, score))
@@ -62,9 +74,43 @@ export default function RecommendationCard({ rec, onRated }) {
             {rec.popularitySnapshot.toFixed(1)}
           </p>
 
-          <p className="mt-3 whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]">
-            {rec.text}
-          </p>
+          {editing ? (
+            <div className="mt-3">
+              <textarea
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+                maxLength={2000}
+                rows={5}
+                aria-label="Texto de la recomendación"
+                className="input resize-none"
+              />
+              <div className="mt-2 flex items-center justify-between">
+                <span className="text-xs text-ink-faint">{draft.length}/2000</span>
+                <span className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => { setEditing(false); setDraft(rec.text) }}
+                    className="btn btn-secondary !px-4 !py-1 text-xs"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || draft.trim().length < 10}
+                    onClick={saveText}
+                    className="btn btn-primary !px-4 !py-1 text-xs"
+                  >
+                    Guardar
+                  </button>
+                </span>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-3 whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]">
+              {rec.text}
+            </p>
+          )}
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <Link
@@ -94,6 +140,15 @@ export default function RecommendationCard({ rec, onRated }) {
               )}
 
               {isOwn && <span className="chip">Tu recomendación</span>}
+              {isOwn && !editing && (
+                <button
+                  type="button"
+                  onClick={() => { setDraft(rec.text); setEditing(true) }}
+                  className="text-ink-soft hover:text-ink hover:underline"
+                >
+                  Editar
+                </button>
+              )}
 
               {!isOwn && user && (
                 <button

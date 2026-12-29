@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext'
 import { invalidateRecommendationData } from '../api/invalidate'
 import Poster from '../components/Poster'
 import RecommendationCard from '../components/RecommendationCard'
+import SeasonList from '../components/SeasonList'
 
 const GROUPS = [
   ['flatrate', 'Streaming (suscripción)'],
@@ -171,6 +172,8 @@ export default function TitlePage() {
           <p className="mt-4 whitespace-pre-line text-[15px] [overflow-wrap:anywhere]">
             {title.overview || 'Sin sinopsis disponible.'}
           </p>
+
+          {mediaType === 'TV' && <SeasonList seasons={title.seasons} />}
         </div>
       </section>
 

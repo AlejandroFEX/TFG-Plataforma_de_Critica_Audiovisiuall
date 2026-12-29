@@ -18,3 +18,11 @@ export const uploadAvatar = (file) => {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
 }
+
+/** Cambia la contraseña (exige la actual). */
+export const changePassword = (currentPassword, newPassword) =>
+  client.put('/users/me/password', { currentPassword, newPassword })
+
+/** Elimina la cuenta propia (exige la contraseña). */
+export const deleteAccount = (password) =>
+  client.delete('/users/me', { data: { password } })

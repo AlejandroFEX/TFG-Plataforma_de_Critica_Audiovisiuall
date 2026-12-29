@@ -28,5 +28,17 @@ public record TmdbTvDto(
         List<Integer> genreIds,
 
         @JsonProperty("genres")
-        List<TmdbGenreDto> genres
-) {}
+        List<TmdbGenreDto> genres,
+
+        /** Solo viene en el detalle de una serie (/tv/{id}); null en las búsquedas. */
+        @JsonProperty("seasons")
+        List<TmdbSeasonDto> seasons
+) {
+    /** Constructor sin temporadas (resultados de búsqueda y pruebas). */
+    public TmdbTvDto(long id, String name, String overview, String posterPath,
+                     LocalDate firstAirDate, double popularity, int voteCount,
+                     List<Integer> genreIds, List<TmdbGenreDto> genres) {
+        this(id, name, overview, posterPath, firstAirDate, popularity, voteCount,
+                genreIds, genres, null);
+    }
+}

@@ -26,6 +26,12 @@ public interface RecommendationRepository extends JpaRepository<Recommendation, 
 
     boolean existsByCuratorIdAndTitleId(Long curatorId, Long titleId);
 
+    /** Ids de las recomendaciones que ha valorado un usuario, en orden ascendente (orden de bloqueo). */
+    @Query("select r.id from Recommendation r where r.id in "
+            + "(select rt.recommendation.id from Rating rt where rt.rater.id = :raterId) "
+            + "order by r.id")
+    List<Long> findIdsRatedBy(@Param("raterId") Long raterId);
+
     List<Recommendation> findByCuratorIdOrderByCreatedAtDesc(Long curatorId);
 
     /** Recomendaciones de un crítico cuyo título tiene alguno de los géneros indicados. */

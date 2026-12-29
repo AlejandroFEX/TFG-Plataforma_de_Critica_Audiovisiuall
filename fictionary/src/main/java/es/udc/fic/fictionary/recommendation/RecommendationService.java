@@ -185,6 +185,44 @@ public class RecommendationService {
                 tmdbId, mediaType, totals.getRecommendations(), totals.getRatings(), average, items);
     }
 
+    /**
+     * Cambia el texto de una recomendación propia. No toca las valoraciones ni la contribución:
+     * solo el autor puede editarla (403 en otro caso).
+     */
+    public RecommendationResponse editText(Long curatorId, Long recommendationId, String text) {
+        Recommendation recommendation = recommendationRepository.findByIdForUpdate(recommendationId)
+                .orElseThrow(() -> new NotFoundException(
+                        "Recomendación no encontrada: " + recommendationId));
+        if (!recommendation.getCurator().getId().equals(curatorId)) {
+            throw new ForbiddenOperationException(
+                    "No tienes permiso para editar esta recomendación");
+        }
+        recommendation.editText(text);
+        return toResponse(recommendation);
+    }
+
+    /**
+     * Retira todas las valoraciones que un usuario ha puesto (al borrar su cuenta) y recalcula
+     * la contribución y los CP de los curadores afectados. Las recomendaciones se bloquean en
+     * orden de id ascendente y siempre antes que el curador, como en rate/unrate.
+     */
+    public void withdrawRatingsOf(Long raterId) {
+        for (Long recommendationId : recommendationRepository.findIdsRatedBy(raterId)) {
+            Recommendation recommendation =
+                    recommendationRepository.findByIdForUpdate(recommendationId).orElse(null);
+            if (recommendation == null) {
+                continue;
+            }
+            ratingRepository.findByRaterIdAndRecommendationId(raterId, recommendationId)
+                    .ifPresent(rating -> {
+                        recommendation.removeRating(rating.getScore());
+                        ratingRepository.delete(rating);
+                    });
+            refreshContribution(recommendation);
+        }
+        ratingRepository.flush();
+    }
+
     public void delete(Long curatorId, Long recommendationId) {
         // Mismo orden de bloqueos que rate/unrate (primero la recomendación, luego el curador)
         // para evitar interbloqueos.

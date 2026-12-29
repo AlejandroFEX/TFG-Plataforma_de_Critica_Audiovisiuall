@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { login } from '../api/auth'
 
 export default function LoginPage() {
-  const [form, setForm] = useState({ email: '', password: '' })
+  const [form, setForm] = useState({ identifier: '', password: '' })
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const { loginUser } = useAuth()
@@ -33,36 +33,20 @@ export default function LoginPage() {
     <div className="grid min-h-[calc(100vh-3.5rem)] place-items-center px-4">
       <div className="w-full max-w-sm">
         <h1 className="mb-1 text-3xl font-semibold">Iniciar sesión</h1>
-        <p className="mb-6 text-sm text-ink-soft">
-          Entra para ver las recomendaciones de los críticos que sigues.
-        </p>
+        <p className="mb-6 text-sm text-ink-soft">Entra con tu correo o con tu nombre de usuario.</p>
 
         {error && <div className="alert-error mb-4">{error}</div>}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block">
-            <span className="mb-1 block text-sm font-medium">Email</span>
-            <input
-              type="email"
-              name="email"
-              value={form.email}
-              onChange={handleChange}
-              required
-              autoComplete="email"
-              className="input"
-            />
+            <span className="mb-1 block text-sm font-medium">Correo o nombre de usuario</span>
+            <input type="text" name="identifier" value={form.identifier} onChange={handleChange}
+              required autoComplete="username" className="input" />
           </label>
           <label className="block">
             <span className="mb-1 block text-sm font-medium">Contraseña</span>
-            <input
-              type="password"
-              name="password"
-              value={form.password}
-              onChange={handleChange}
-              required
-              autoComplete="current-password"
-              className="input"
-            />
+            <input type="password" name="password" value={form.password} onChange={handleChange}
+              required autoComplete="current-password" className="input" />
           </label>
           <button type="submit" disabled={loading} className="btn btn-primary w-full !py-2">
             {loading ? 'Entrando…' : 'Entrar'}
@@ -71,9 +55,7 @@ export default function LoginPage() {
 
         <p className="mt-5 text-sm text-ink-soft">
           ¿No tienes cuenta?{' '}
-          <Link to="/register" className="font-medium text-gem hover:underline">
-            Regístrate
-          </Link>
+          <Link to="/register" className="font-medium text-gem hover:underline">Regístrate</Link>
         </p>
       </div>
     </div>

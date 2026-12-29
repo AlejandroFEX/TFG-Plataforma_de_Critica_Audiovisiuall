@@ -1,6 +1,9 @@
 package es.udc.fic.fictionary.catalog;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -15,7 +18,9 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -66,6 +71,12 @@ public class Title {
             inverseJoinColumns = @JoinColumn(name = "genre_id"))
     private Set<Genre> genres = new HashSet<>();
 
+    /** Temporadas (solo series), ordenadas por número. */
+    @ElementCollection
+    @CollectionTable(name = "title_season", joinColumns = @JoinColumn(name = "title_id"))
+    @OrderBy("number ASC")
+    private List<Season> seasons = new ArrayList<>();
+
     protected Title() {
         // Requerido por JPA
     }
@@ -112,6 +123,15 @@ public class Title {
     public int getVoteCount() { return voteCount; }
     public Instant getFetchedAt() { return fetchedAt; }
     public Set<Genre> getGenres() { return genres; }
+    public List<Season> getSeasons() { return seasons; }
+
+    /** Sustituye las temporadas guardadas por las recibidas de TMDB. */
+    public void replaceSeasons(List<Season> newSeasons) {
+        seasons.clear();
+        if (newSeasons != null) {
+            seasons.addAll(newSeasons);
+        }
+    }
 
     public void setOverview(String overview) { this.overview = overview; }
     public void setPosterPath(String posterPath) { this.posterPath = posterPath; }

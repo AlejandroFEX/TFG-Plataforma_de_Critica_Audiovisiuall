@@ -21,6 +21,7 @@ export default function SearchPage() {
   const [mediaType, setMediaType] = useState('MOVIE')
   const [genre, setGenre] = useState('')
   const [niche, setNiche] = useState(false)
+  const [year, setYear] = useState('')
   const [publishing, setPublishing] = useState(null)
   const [text, setText] = useState('')
   const [success, setSuccess] = useState(null)
@@ -28,7 +29,8 @@ export default function SearchPage() {
 
   const q = useDebounce(query.trim(), 400)
   const hasCriteria = true // sin criterios se muestran los títulos de los críticos con más CP
-  const isDefault = q.length === 0 && genre === ''
+  const yearValue = /^\d{4}$/.test(year) ? year : ''
+  const isDefault = q.length === 0 && genre === '' && yearValue === ''
 
   const {
     data,
@@ -37,9 +39,9 @@ export default function SearchPage() {
     fetchNextPage,
     hasNextPage,
   } = useInfiniteQuery({
-    queryKey: ['search', q, mediaType, genre, niche],
+    queryKey: ['search', q, mediaType, genre, niche, yearValue],
     queryFn: ({ pageParam }) =>
-      browseCatalog({ query: q, type: mediaType, genre, niche, page: pageParam })
+      browseCatalog({ query: q, type: mediaType, genre, niche, year: yearValue, page: pageParam })
         .then(r => r.data),
     initialPageParam: 1,
     getNextPageParam: last => (last.hasMore ? last.page + 1 : undefined),
@@ -113,7 +115,7 @@ export default function SearchPage() {
 
       {tab === 'content' && (
         <>
-          <div className="mb-3 grid gap-2 sm:grid-cols-[auto_auto_1fr]">
+          <div className="mb-3 grid gap-2 sm:grid-cols-[auto_auto_6rem_1fr]">
             <select
               value={mediaType}
               onChange={e => changeType(e.target.value)}
@@ -135,6 +137,17 @@ export default function SearchPage() {
               ))}
             </select>
             <input
+              type="number"
+              inputMode="numeric"
+              min={1888}
+              max={2100}
+              value={year}
+              onChange={e => setYear(e.target.value.slice(0, 4))}
+              aria-label="Año de estreno"
+              placeholder="Año"
+              className="input"
+            />
+            <input
               type="text"
               value={query}
               onChange={e => setQuery(e.target.value)}
@@ -143,7 +156,7 @@ export default function SearchPage() {
             />
           </div>
 
-          {q.length === 0 && genre !== '' && (
+          {q.length === 0 && (genre !== '' || yearValue !== '') && (
             <label className="mb-3 flex items-center gap-2 text-sm text-ink-soft">
               <input
                 type="checkbox"
@@ -164,8 +177,8 @@ export default function SearchPage() {
 
           {isDefault && (
             <p className="mb-3 text-sm text-ink-soft">
-              Recomendados por los críticos con más Critic Points. Escribe un título o elige un
-              género para buscar en todo el catálogo.
+              Recomendados por los críticos con más Critic Points. Escribe un título, elige un
+              género o indica un año para buscar en todo el catálogo.
             </p>
           )}
           {hasCriteria && isFetching && !results && (

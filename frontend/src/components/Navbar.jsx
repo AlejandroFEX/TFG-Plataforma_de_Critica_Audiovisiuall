@@ -51,6 +51,7 @@ export default function Navbar() {
                 <Avatar src={me?.avatarUrl} name={user.username} size="sm" />
                 <span className="hidden text-ink-soft sm:inline">{user.username}</span>
               </Link>
+              <NavLink to="/settings" className={linkClass}>Ajustes</NavLink>
               <button
                 onClick={handleLogout}
                 className="text-ink-soft transition-colors hover:text-ink"

@@ -1,6 +1,8 @@
 package es.udc.fic.fictionary.user;
 
 import es.udc.fic.fictionary.user.dto.AuthResponse;
+import es.udc.fic.fictionary.user.dto.ChangePasswordRequest;
+import es.udc.fic.fictionary.user.dto.DeleteAccountRequest;
 import es.udc.fic.fictionary.user.dto.LoginRequest;
 import es.udc.fic.fictionary.user.dto.RegisterRequest;
 import es.udc.fic.fictionary.user.dto.UserProfileResponse;
@@ -11,10 +13,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -46,9 +50,9 @@ public class UserController {
    @PostMapping("/auth/login")
 public ResponseEntity<AuthResponse> login(
         @Valid @RequestBody LoginRequest request) {
-    String token = userService.login(request.email(), request.password());
-    User user = userService.getProfileByEmail(request.email());
-    return ResponseEntity.ok(toAuthResponse(user, token));
+    // El identificador puede ser el correo o el nombre de usuario
+    User user = userService.authenticate(request.identifier(), request.password());
+    return ResponseEntity.ok(toAuthResponse(user, userService.tokenFor(user)));
 }
     @GetMapping("/users/{id}/profile")
 public ResponseEntity<UserProfileResponse> getProfile(
@@ -109,6 +113,26 @@ public ResponseEntity<UserProfileResponse> updateProfile(
     User user = userService.updateProfile(userId, body.get("bio"));
     return ResponseEntity.ok(toProfileResponse(user));
 }
+/** Cambio de contraseña del usuario autenticado (exige la actual). */
+@PutMapping("/users/me/password")
+public ResponseEntity<Void> changePassword(
+        @Valid @RequestBody ChangePasswordRequest request,
+        @AuthenticationPrincipal UserDetails userDetails) {
+    Long userId = Long.parseLong(userDetails.getUsername());
+    userService.changePassword(userId, request.currentPassword(), request.newPassword());
+    return ResponseEntity.noContent().build();
+}
+
+/** Elimina la cuenta del usuario autenticado (exige la contraseña). */
+@DeleteMapping("/users/me")
+public ResponseEntity<Void> deleteAccount(
+        @Valid @RequestBody DeleteAccountRequest request,
+        @AuthenticationPrincipal UserDetails userDetails) {
+    Long userId = Long.parseLong(userDetails.getUsername());
+    userService.deleteAccount(userId, request.password());
+    return ResponseEntity.noContent().build();
+}
+
 @GetMapping("/users/search")
 public ResponseEntity<List<RankingEntryResponse>> searchUsers(
         @RequestParam String q,

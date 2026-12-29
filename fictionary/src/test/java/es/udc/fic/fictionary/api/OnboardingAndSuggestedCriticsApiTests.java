@@ -99,9 +99,9 @@ class OnboardingAndSuggestedCriticsApiTests {
         for (int i = 1; i <= 6; i++) {
             series.add(tv(600 + i, "Serie " + i, 40.0, List.of(18), List.of(DRAMA)));
         }
-        when(tmdbClient.moviePage(any(), any(), anyBoolean(), anyInt()))
+        when(tmdbClient.moviePage(any(), any(), anyBoolean(), anyInt(), any(), any()))
                 .thenReturn(new TmdbPage<>(movies, 500));
-        when(tmdbClient.tvPage(any(), any(), anyBoolean(), anyInt()))
+        when(tmdbClient.tvPage(any(), any(), anyBoolean(), anyInt(), any(), any()))
                 .thenReturn(new TmdbPage<>(series, 500));
 
         api.get("/api/onboarding/titles", user)
@@ -118,8 +118,8 @@ class OnboardingAndSuggestedCriticsApiTests {
     @Test
     void onboardingTitlesAreEmptyWhenTmdbFails() throws Exception {
         Session user = api.register("nuevo_ob2");
-        when(tmdbClient.moviePage(any(), any(), anyBoolean(), anyInt())).thenReturn(TmdbPage.empty());
-        when(tmdbClient.tvPage(any(), any(), anyBoolean(), anyInt())).thenReturn(TmdbPage.empty());
+        when(tmdbClient.moviePage(any(), any(), anyBoolean(), anyInt(), any(), any())).thenReturn(TmdbPage.empty());
+        when(tmdbClient.tvPage(any(), any(), anyBoolean(), anyInt(), any(), any())).thenReturn(TmdbPage.empty());
 
         api.get("/api/onboarding/titles", user)
                 .andExpect(status().isOk())

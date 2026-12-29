@@ -129,7 +129,7 @@ class GenreRankingAndBrowseApiTests {
     @Test
     void browseReturnsAPageWithPaginationInfo() throws Exception {
         TmdbMovieDto a = movie(1, "Alpha", 4.0, List.of(878), List.of(SCI_FI));
-        when(tmdbClient.moviePage(eq("alpha"), any(), anyBoolean(), eq(1)))
+        when(tmdbClient.moviePage(eq("alpha"), any(), anyBoolean(), eq(1), any(), any()))
                 .thenReturn(new TmdbPage<>(List.of(a), 3));
 
         api.get("/api/catalog/browse?query=alpha&type=MOVIE&page=1", null)
@@ -143,7 +143,7 @@ class GenreRankingAndBrowseApiTests {
 
     @Test
     void browseLastPageHasNoMoreAndPageIsClampedToTmdbLimit() throws Exception {
-        when(tmdbClient.moviePage(eq("alpha"), any(), anyBoolean(), anyInt()))
+        when(tmdbClient.moviePage(eq("alpha"), any(), anyBoolean(), anyInt(), any(), any()))
                 .thenReturn(new TmdbPage<>(List.of(), 700));
 
         api.get("/api/catalog/browse?query=alpha&type=MOVIE&page=999", null)
@@ -157,7 +157,7 @@ class GenreRankingAndBrowseApiTests {
     void browseFiltersTextSearchByGenre() throws Exception {
         TmdbMovieDto scifi = movie(1, "Alpha SF", 4.0, List.of(878), List.of(SCI_FI));
         TmdbMovieDto drama = movie(2, "Alpha Drama", 4.0, List.of(18), List.of(DRAMA));
-        when(tmdbClient.moviePage(eq("alpha"), eq(878), anyBoolean(), eq(1)))
+        when(tmdbClient.moviePage(eq("alpha"), eq(878), anyBoolean(), eq(1), any(), any()))
                 .thenReturn(new TmdbPage<>(List.of(scifi, drama), 1));
 
         api.get("/api/catalog/browse?query=alpha&type=MOVIE&genre=878", null)

@@ -3,6 +3,10 @@ import client from './client'
 export const publishRecommendation = (data) =>
   client.post('/recommendations', data)
 
+/** El autor cambia el texto de su recomendación. */
+export const editRecommendation = (id, text) =>
+  client.patch(`/recommendations/${id}`, { text })
+
 export const rateRecommendation = (id, score) =>
   client.post(`/recommendations/${id}/ratings`, { score })
 

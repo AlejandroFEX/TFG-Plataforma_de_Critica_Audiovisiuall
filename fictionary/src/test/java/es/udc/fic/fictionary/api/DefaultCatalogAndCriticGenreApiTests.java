@@ -87,8 +87,8 @@ class DefaultCatalogAndCriticGenreApiTests {
                 .andExpect(jsonPath("$.hasMore", is(false)));
 
         // El listado por defecto sale de la base de datos, no de TMDB
-        verify(tmdbClient, never()).moviePage(any(), any(), anyBoolean(), anyInt());
-        verify(tmdbClient, never()).tvPage(any(), any(), anyBoolean(), anyInt());
+        verify(tmdbClient, never()).moviePage(any(), any(), anyBoolean(), anyInt(), any(), any());
+        verify(tmdbClient, never()).tvPage(any(), any(), anyBoolean(), anyInt(), any(), any());
     }
 
     @Test
@@ -144,7 +144,7 @@ class DefaultCatalogAndCriticGenreApiTests {
     void browseWithAGenreStillUsesTmdb() throws Exception {
         Session ana = api.register("ana_gen");
         api.publish(ana, DRAMA_ID, "MOVIE");
-        when(tmdbClient.moviePage(any(), eq(27), anyBoolean(), eq(1)))
+        when(tmdbClient.moviePage(any(), eq(27), anyBoolean(), eq(1), any(), any()))
                 .thenReturn(new TmdbPage<>(
                         List.of(movie(9, "De TMDB", 4.0, List.of(27), List.of(HORROR))), 1));
 

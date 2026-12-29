@@ -8,6 +8,7 @@ import RankingPage from './pages/RankingPage'
 import ProfilePage from './pages/ProfilePage'
 import TitlePage from './pages/TitlePage'
 import OnboardingPage from './pages/OnboardingPage'
+import SettingsPage from './pages/SettingsPage'
 
 function NotFound() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="/feed" element={<FeedPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/ranking" element={<RankingPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/profile/:id" element={<ProfilePage />} />
           <Route path="/title/:type/:tmdbId" element={<TitlePage />} />
           <Route path="*" element={<NotFound />} />

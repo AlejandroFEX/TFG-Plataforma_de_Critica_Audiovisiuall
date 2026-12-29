@@ -111,9 +111,9 @@ class PerformanceApiTests {
         for (int i = 0; i < 20; i++) {
             tvPage.add(tv(40_000 + i, "Serie popular " + i, 80.0, List.of(18), List.of(DRAMA)));
         }
-        when(tmdbClient.moviePage(any(), any(), anyBoolean(), anyInt()))
+        when(tmdbClient.moviePage(any(), any(), anyBoolean(), anyInt(), any(), any()))
                 .thenReturn(new TmdbPage<>(page, 500));
-        when(tmdbClient.tvPage(any(), any(), anyBoolean(), anyInt()))
+        when(tmdbClient.tvPage(any(), any(), anyBoolean(), anyInt(), any(), any()))
                 .thenReturn(new TmdbPage<>(tvPage, 500));
 
         long start = System.nanoTime();

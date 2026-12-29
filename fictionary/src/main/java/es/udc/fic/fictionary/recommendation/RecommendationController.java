@@ -6,6 +6,7 @@ import es.udc.fic.fictionary.recommendation.dto.GenrePointsResponse;
 import es.udc.fic.fictionary.recommendation.dto.RatingRequest;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationRequest;
 import es.udc.fic.fictionary.recommendation.dto.RecommendationResponse;
+import es.udc.fic.fictionary.recommendation.dto.RecommendationTextRequest;
 import es.udc.fic.fictionary.recommendation.dto.TitleRecommendationsResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -49,6 +51,17 @@ public class RecommendationController {
         RecommendationResponse response = recommendationService.publish(
                 curatorId, request.tmdbId(), request.mediaType(), request.text());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /** El autor cambia el texto de su recomendación. */
+    @PatchMapping("/{id}")
+    public ResponseEntity<RecommendationResponse> editText(
+            @PathVariable Long id,
+            @Valid @RequestBody RecommendationTextRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Long curatorId = Long.parseLong(userDetails.getUsername());
+        return ResponseEntity.ok(myRatings.apply(
+                curatorId, recommendationService.editText(curatorId, id, request.text())));
     }
 
     @PostMapping("/{id}/ratings")
