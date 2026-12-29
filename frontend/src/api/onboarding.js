@@ -10,4 +10,6 @@ export const savePreferences = (selections) =>
   client.put('/users/me/preferences', { selections })
 
 /** Críticos con más Critic Points en los géneros elegidos por el usuario. */
+/** Géneros que le gustan ahora (elegidos + valorados bien), con su peso. */
+export const getTaste = () => client.get('/users/me/taste')
 export const getSuggestedCritics = () => client.get('/users/me/suggested-critics')

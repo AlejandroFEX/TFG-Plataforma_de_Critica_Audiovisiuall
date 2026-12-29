@@ -1,20 +1,25 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { getPreferences, getSuggestedCritics } from '../api/onboarding'
+import { getTaste, getSuggestedCritics } from '../api/onboarding'
 import { getGenres } from '../api/catalog'
 import { follow } from '../api/social'
 import Avatar from './Avatar'
 
-/** Columna derecha del feed: críticos con más CP en los géneros que eligió el usuario. */
+/**
+ * Columna derecha del feed: los críticos que más suman al gusto del usuario (lo que eligió y lo que
+ * valora bien). Se recalcula con cada valoración.
+ */
 export default function SuggestedCritics() {
   const queryClient = useQueryClient()
 
-  const { data: preferences } = useQuery({
-    queryKey: ['preferences'],
-    queryFn: () => getPreferences().then(r => r.data),
+  // Se invalida junto a los críticos (misma clave base) cada vez que el usuario valora
+  const { data: taste } = useQuery({
+    queryKey: ['suggestedCritics', 'taste'],
+    queryFn: () => getTaste().then(r => r.data),
+    staleTime: 0,
   })
   const { data: critics, isLoading } = useQuery({
-    queryKey: ['suggestedCritics'],
+    queryKey: ['suggestedCritics', 'list'],
     queryFn: () => getSuggestedCritics().then(r => r.data),
     staleTime: 0,
   })
@@ -25,7 +30,7 @@ export default function SuggestedCritics() {
   })
 
   const names = new Map((genres ?? []).map(g => [g.id, g.name]))
-  const chosen = preferences?.genres ?? []
+  const chosen = taste?.genres ?? []
   const chosenNames = chosen.map(g => names.get(g.genreId)).filter(Boolean)
   // El perfil del crítico se abre filtrado por los géneros elegidos (el servidor admite hasta 10)
   const genreParam = chosen.slice(0, 10).map(g => g.genreId).join(',')
@@ -56,9 +61,7 @@ export default function SuggestedCritics() {
           </div>
         ) : (
           <p className="mt-1 text-sm text-ink-faint">
-            {preferences?.completed
-              ? 'Los mejores críticos de la plataforma.'
-              : 'Elige tus gustos para afinar las sugerencias.'}
+            Los mejores críticos de la plataforma. Valora recomendaciones para afinar las sugerencias.
           </p>
         )}
       </div>
@@ -81,7 +84,9 @@ export default function SuggestedCritics() {
               <span className="min-w-0">
                 <span className="block truncate text-base font-medium">{critic.username}</span>
                 <span className="block text-base font-semibold tabular-nums text-gem">
-                  {critic.criticPoints.toFixed(2)} <span className="text-sm font-normal">CP</span>
+                  <span title="Critic Points de sus recomendaciones, ponderados por cuánto encajan con tus géneros">
+                    {critic.criticPoints.toFixed(2)} <span className="text-sm font-normal">CP afines</span>
+                  </span>
                 </span>
               </span>
             </Link>
@@ -95,7 +100,7 @@ export default function SuggestedCritics() {
         ))}
       </ul>
 
-      {preferences && !preferences.completed && (
+      {taste && taste.genres.length === 0 && (
         <Link
           to="/onboarding"
           className="block border-t border-line px-5 py-3 text-sm font-medium text-gem hover:bg-paper"

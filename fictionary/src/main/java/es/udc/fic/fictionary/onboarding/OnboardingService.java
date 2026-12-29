@@ -165,28 +165,45 @@ public class OnboardingService {
     // ------------------------------------------------------------------ críticos sugeridos
 
     /**
-     * Géneros que gustan al usuario: los que eligió en el onboarding más los de las
-     * recomendaciones que ha valorado positivamente. Se actualiza con cada valoración.
+     * Peso de cada género en el gusto del usuario: lo elegido en el onboarding (1 por título)
+     * más lo que demuestra al valorar (de 1 a 2 por valoración de {@link #MIN_POSITIVE_SCORE}
+     * o más). Se recalcula con cada valoración, de mayor a menor peso.
      */
-    private List<Integer> tasteGenres(long userId) {
-        Map<Integer, Integer> combined = new LinkedHashMap<>(preferenceRepository.weights(userId));
-        preferenceRepository.positiveRatingGenreWeights(userId, MIN_POSITIVE_SCORE)
-                .forEach((genreId, weight) -> combined.merge(genreId, weight, Integer::sum));
-        return List.copyOf(combined.keySet());
+    Map<Integer, Double> tasteWeights(long userId) {
+        Map<Integer, Double> combined = new LinkedHashMap<>();
+        preferenceRepository.weights(userId)
+                .forEach((genreId, weight) -> combined.merge(genreId, (double) weight, Double::sum));
+        preferenceRepository.positiveRatingGenreAffinity(userId, MIN_POSITIVE_SCORE)
+                .forEach((genreId, weight) -> combined.merge(genreId, weight, Double::sum));
+        Map<Integer, Double> sorted = new LinkedHashMap<>();
+        combined.entrySet().stream()
+                .sorted(Map.Entry.<Integer, Double>comparingByValue().reversed()
+                        .thenComparing(Map.Entry.comparingByKey()))
+                .forEach(e -> sorted.put(e.getKey(), e.getValue()));
+        return sorted;
+    }
+
+    /** Gusto actual del usuario (para mostrarlo junto a los críticos sugeridos). */
+    @Transactional(readOnly = true)
+    public TasteResponse taste(long userId) {
+        return new TasteResponse(tasteWeights(userId).entrySet().stream()
+                .map(e -> new TasteResponse.GenreWeight(e.getKey(),
+                        Math.round(e.getValue() * 100.0) / 100.0))
+                .toList());
     }
 
     /**
-     * Críticos con más Critic Points en los géneros que gustan al usuario (los elegidos al
-     * registrarse y los de lo que valora bien), sin él mismo ni los que ya sigue. Basta con que un crítico tenga una recomendación de UNO de esos géneros
-     * (no hacen falta todos). Sin gustos conocidos: el ranking global.
+     * Críticos que más suman al gusto del usuario: se puntúa cada recomendación con la
+     * contribución de la fórmula de Critic Points ponderada por cuánto encaja su título con los
+     * géneros que gustan (elegidos al registrarse y valorados bien después), sin él mismo ni
+     * los que ya sigue. Sin gustos conocidos: el ranking global.
      */
     @Transactional(readOnly = true)
     public List<RankingEntryResponse> suggestedCritics(long userId) {
-        List<Integer> topGenres = tasteGenres(userId);
-        List<RankingEntryResponse> candidates = topGenres.isEmpty()
+        Map<Integer, Double> taste = tasteWeights(userId);
+        List<RankingEntryResponse> candidates = taste.isEmpty()
                 ? criticRankingService.rank(List.of(), "any")
-                : criticRankingRepository.rankByGenres(
-                        topGenres, 1, CriticRankingService.MAX_CRITICS);
+                : criticRankingRepository.rankByTaste(taste, CriticRankingService.MAX_CRITICS);
 
         Set<Long> excluded = new HashSet<>(followRepository.findFollowedIds(userId));
         excluded.add(userId);

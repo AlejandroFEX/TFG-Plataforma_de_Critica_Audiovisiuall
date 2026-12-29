@@ -202,31 +202,43 @@ class AccountAndContentApiTests {
 
     // ------------------------------------------------------------------ filtro por año
 
+    private static TmdbMovieDto movieOn(long id, String title, LocalDate date) {
+        return new TmdbMovieDto(id, title, "Sinopsis de " + title, "/p" + id + ".jpg",
+                date, 4.0, 100, List.of(18), List.of(DRAMA));
+    }
+
     @Test
     void browseFiltersByExactDateAndByDateRange() throws Exception {
-        TmdbMovieDto a = movie(1, "Alpha A", 4.0, List.of(18), List.of(DRAMA));
-        TmdbMovieDto b = movie(2, "Alpha B", 4.0, List.of(18), List.of(DRAMA));
-        TmdbMovieDto c = movie(3, "Alpha C", 4.0, List.of(18), List.of(DRAMA));
+        TmdbMovieDto a = movieOn(1, "Alpha A", LocalDate.of(2001, 3, 10));
+        TmdbMovieDto b = movieOn(2, "Alpha B", LocalDate.of(2001, 9, 21));
+        TmdbMovieDto c = movieOn(3, "Alpha C", LocalDate.of(2005, 1, 5));
         when(tmdbClient.moviePage(eq("alpha"), any(), anyBoolean(), eq(1), any(), any()))
                 .thenReturn(new TmdbPage<>(List.of(a, b, c), 1));
-        String dates = "alpha";
-        // Fecha de estreno de cada película de prueba
-        java.time.LocalDate da = a.releaseDate(), db = b.releaseDate(), dc = c.releaseDate();
 
-        // Fecha exacta: from = to = día de estreno de A
-        api.get("/api/catalog/browse?query=alpha&type=MOVIE&from=" + da + "&to=" + da, null)
+        // Fecha exacta: from = to
+        api.get("/api/catalog/browse?query=alpha&type=MOVIE&from=2001-09-21&to=2001-09-21", null)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.results[*].tmdbId", org.hamcrest.Matchers.everyItem(
-                        org.hamcrest.Matchers.is((int) a.id()))));
+                .andExpect(jsonPath("$.results", hasSize(1)))
+                .andExpect(jsonPath("$.results[0].name", is("Alpha B")));
 
-        // Intervalo que contiene a las tres (extremos incluidos)
-        java.time.LocalDate min = java.util.Collections.min(List.of(da, db, dc));
-        java.time.LocalDate max = java.util.Collections.max(List.of(da, db, dc));
-        api.get("/api/catalog/browse?query=alpha&type=MOVIE&from=" + min + "&to=" + max, null)
+        // Intervalo (extremos incluidos)
+        api.get("/api/catalog/browse?query=alpha&type=MOVIE&from=2001-03-10&to=2001-12-31", null)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.results", hasSize(3)));
+                .andExpect(jsonPath("$.results", hasSize(2)));
 
-        // Intervalo vacío
+        // Solo "desde" y solo "hasta"
+        api.get("/api/catalog/browse?query=alpha&type=MOVIE&from=2002-01-01", null)
+                .andExpect(jsonPath("$.results", hasSize(1)))
+                .andExpect(jsonPath("$.results[0].name", is("Alpha C")));
+        api.get("/api/catalog/browse?query=alpha&type=MOVIE&to=2001-06-01", null)
+                .andExpect(jsonPath("$.results", hasSize(1)))
+                .andExpect(jsonPath("$.results[0].name", is("Alpha A")));
+
+        // Un rango del mismo año se pasa a TMDB, que solo filtra por año al buscar
+        verify(tmdbClient, org.mockito.Mockito.atLeastOnce()).moviePage(eq("alpha"), any(),
+                anyBoolean(), eq(1), eq(LocalDate.of(2001, 9, 21)), eq(LocalDate.of(2001, 9, 21)));
+
+        // Intervalo sin coincidencias
         api.get("/api/catalog/browse?query=alpha&type=MOVIE&from=1950-01-01&to=1950-12-31", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results", hasSize(0)));
@@ -239,12 +251,13 @@ class AccountAndContentApiTests {
     }
 
     @Test
-    void yearAloneBrowsesTheCatalogInsteadOfTheDefaultList() throws Exception {
-        when(tmdbClient.moviePage(any(), any(), anyBoolean(), eq(1), eq(2001)))
+    void aDateAloneBrowsesTheCatalogInsteadOfTheDefaultList() throws Exception {
+        when(tmdbClient.moviePage(any(), any(), anyBoolean(), eq(1),
+                eq(LocalDate.of(2001, 1, 1)), eq(LocalDate.of(2001, 12, 31))))
                 .thenReturn(new TmdbPage<>(List.of(
-                        movie(5, "De 2001", 4.0, List.of(18), List.of(DRAMA))), 1));
+                        movieOn(5, "De 2001", LocalDate.of(2001, 6, 1))), 1));
 
-        api.get("/api/catalog/browse?type=MOVIE&year=2001", null)
+        api.get("/api/catalog/browse?type=MOVIE&from=2001-01-01&to=2001-12-31", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results[0].name", is("De 2001")));
     }

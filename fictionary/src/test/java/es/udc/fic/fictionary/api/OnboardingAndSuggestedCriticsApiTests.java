@@ -386,4 +386,34 @@ class OnboardingAndSuggestedCriticsApiTests {
         api.get("/api/users/me/suggested-critics", nuevo)
                 .andExpect(jsonPath("$[*].username", contains("ana_t8")));
     }
+
+    @Test
+    void theOrderOfSuggestedCriticsFollowsHowMuchTheUserLikesEachGenre() throws Exception {
+        Session drama = api.register("aaa_d9");
+        Session terror = api.register("zzz_t9");
+        Session lector = api.register("lector_s9");
+        Session nuevo = api.register("nuevo_s9");
+        long terrorRec = api.publish(terror, TERROR_ID, "MOVIE");
+        api.rate(lector, terrorRec, 10);
+        api.rate(lector, api.publish(drama, DRAMA_ID, "MOVIE"), 10);
+
+        // Solo eligió drama: el crítico de drama va primero
+        api.put("/api/users/me/preferences", nuevo, selections(selection(1, "MOVIE", 18)))
+                .andExpect(status().isOk());
+        api.get("/api/users/me/suggested-critics", nuevo)
+                .andExpect(jsonPath("$[0].username", is("aaa_d9")));
+
+        // Valora con un 10 una recomendación de terror: ese género pasa a pesar más y el
+        // crítico de terror se coloca por delante, con las mismas contribuciones de partida
+        api.rate(nuevo, terrorRec, 10);
+        api.get("/api/users/me/suggested-critics", nuevo)
+                .andExpect(jsonPath("$[0].username", is("zzz_t9")))
+                .andExpect(jsonPath("$[1].username", is("aaa_d9")));
+
+        // El gusto actual refleja los dos géneros, con más peso el de terror
+        api.get("/api/users/me/taste", nuevo)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.genres[0].genreId", is(27)))
+                .andExpect(jsonPath("$.genres[1].genreId", is(18)));
+    }
 }

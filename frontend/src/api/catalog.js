@@ -1,25 +1,27 @@
 import client from './client'
 
-export const searchCatalog = ({ query, type, genre, niche, year }) =>
+export const searchCatalog = ({ query, type, genre, niche, from, to }) =>
   client.get('/catalog/search', {
     params: {
       query: query || '',
       type,
       genre: genre || undefined,
       niche: niche || undefined,
-      year: year || undefined,
+      from: from || undefined,
+      to: to || undefined,
     },
   })
 
 /** Una página de resultados (scroll infinito). */
-export const browseCatalog = ({ query, type, genre, niche, page, year }) =>
+export const browseCatalog = ({ query, type, genre, niche, page, from, to }) =>
   client.get('/catalog/browse', {
     params: {
       query: query || '',
       type,
       genre: genre || undefined,
       niche: niche || undefined,
-      year: year || undefined,
+      from: from || undefined,
+      to: to || undefined,
       page,
     },
   })

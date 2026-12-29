@@ -58,6 +58,34 @@ public class PreferenceRepository {
         return result;
     }
 
+    /**
+     * id de género de TMDB -> afinidad que demuestran las valoraciones positivas del usuario.
+     * Cada valoración de {@code minScore} o más suma entre 1 (nota mínima) y 2 (un 10): quien
+     * puntúa un 10 una recomendación de un género lo quiere más que quien la puntúa con un 7.
+     */
+    @SuppressWarnings("unchecked")
+    public Map<Integer, Double> positiveRatingGenreAffinity(long userId, int minScore) {
+        List<Object[]> rows = em.createNativeQuery("""
+                SELECT g.tmdb_genre_id,
+                       SUM(1.0 + (ra.score - :minScore) / (10.0 - :minScore + 1.0))
+                  FROM rating ra
+                  JOIN recommendation r ON r.id = ra.recommendation_id
+                  JOIN title_genre tg ON tg.title_id = r.title_id
+                  JOIN genre g ON g.id = tg.genre_id
+                 WHERE ra.rater_id = :userId AND ra.score >= :minScore
+                 GROUP BY g.tmdb_genre_id
+                 ORDER BY g.tmdb_genre_id ASC
+                """)
+                .setParameter("userId", userId)
+                .setParameter("minScore", minScore)
+                .getResultList();
+        Map<Integer, Double> result = new LinkedHashMap<>();
+        for (Object[] row : rows) {
+            result.put(((Number) row[0]).intValue(), ((Number) row[1]).doubleValue());
+        }
+        return result;
+    }
+
     public boolean isCompleted(long userId) {
         Number count = (Number) em.createNativeQuery(
                         "SELECT count(*) FROM user_onboarding WHERE user_id = :userId")

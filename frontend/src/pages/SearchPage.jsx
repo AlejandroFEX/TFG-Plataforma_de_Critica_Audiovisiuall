@@ -21,7 +21,10 @@ export default function SearchPage() {
   const [mediaType, setMediaType] = useState('MOVIE')
   const [genre, setGenre] = useState('')
   const [niche, setNiche] = useState(false)
-  const [year, setYear] = useState('')
+  // Fecha de estreno: cualquiera, un día concreto o un intervalo (desde / hasta)
+  const [dateMode, setDateMode] = useState('any') // 'any' | 'exact' | 'range'
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [publishing, setPublishing] = useState(null)
   const [text, setText] = useState('')
   const [success, setSuccess] = useState(null)
@@ -29,8 +32,15 @@ export default function SearchPage() {
 
   const q = useDebounce(query.trim(), 400)
   const hasCriteria = true // sin criterios se muestran los títulos de los críticos con más CP
-  const yearValue = /^\d{4}$/.test(year) ? year : ''
-  const isDefault = q.length === 0 && genre === '' && yearValue === ''
+  const isoDate = /^\d{4}-\d{2}-\d{2}$/
+  const validFrom = isoDate.test(dateFrom) ? dateFrom : ''
+  const validTo = isoDate.test(dateTo) ? dateTo : ''
+  // Fecha exacta = intervalo de un solo día
+  const from = dateMode === 'exact' ? validFrom : dateMode === 'range' ? validFrom : ''
+  const to = dateMode === 'exact' ? validFrom : dateMode === 'range' ? validTo : ''
+  const dateInvalid = from !== '' && to !== '' && from > to
+  const hasDate = from !== '' || to !== ''
+  const isDefault = q.length === 0 && genre === '' && !hasDate
 
   const {
     data,
@@ -39,13 +49,13 @@ export default function SearchPage() {
     fetchNextPage,
     hasNextPage,
   } = useInfiniteQuery({
-    queryKey: ['search', q, mediaType, genre, niche, yearValue],
+    queryKey: ['search', q, mediaType, genre, niche, from, to],
     queryFn: ({ pageParam }) =>
-      browseCatalog({ query: q, type: mediaType, genre, niche, year: yearValue, page: pageParam })
+      browseCatalog({ query: q, type: mediaType, genre, niche, from, to, page: pageParam })
         .then(r => r.data),
     initialPageParam: 1,
     getNextPageParam: last => (last.hasMore ? last.page + 1 : undefined),
-    enabled: tab === 'content' && hasCriteria,
+    enabled: tab === 'content' && hasCriteria && !dateInvalid,
     placeholderData: keepPreviousData,
   })
 
@@ -115,7 +125,7 @@ export default function SearchPage() {
 
       {tab === 'content' && (
         <>
-          <div className="mb-3 grid gap-2 sm:grid-cols-[auto_auto_6rem_1fr]">
+          <div className="mb-3 grid gap-2 sm:grid-cols-[auto_auto_1fr]">
             <select
               value={mediaType}
               onChange={e => changeType(e.target.value)}
@@ -137,17 +147,6 @@ export default function SearchPage() {
               ))}
             </select>
             <input
-              type="number"
-              inputMode="numeric"
-              min={1888}
-              max={2100}
-              value={year}
-              onChange={e => setYear(e.target.value.slice(0, 4))}
-              aria-label="Año de estreno"
-              placeholder="Año"
-              className="input"
-            />
-            <input
               type="text"
               value={query}
               onChange={e => setQuery(e.target.value)}
@@ -156,7 +155,65 @@ export default function SearchPage() {
             />
           </div>
 
-          {q.length === 0 && (genre !== '' || yearValue !== '') && (
+          <div className="mb-3 flex flex-wrap items-end gap-3">
+            <label className="block">
+              <span className="label-caps mb-1 block">Fecha de estreno</span>
+              <select
+                value={dateMode}
+                onChange={e => setDateMode(e.target.value)}
+                aria-label="Tipo de filtro de fecha"
+                className="input"
+              >
+                <option value="any">Cualquier fecha</option>
+                <option value="exact">Fecha concreta</option>
+                <option value="range">Intervalo de fechas</option>
+              </select>
+            </label>
+            {dateMode !== 'any' && (
+              <label className="block">
+                <span className="label-caps mb-1 block">
+                  {dateMode === 'exact' ? 'Día' : 'Desde'}
+                </span>
+                <input
+                  type="date"
+                  value={dateFrom}
+                  min="1888-01-01"
+                  max={(dateMode === 'range' && dateTo) || '2100-12-31'}
+                  onChange={e => setDateFrom(e.target.value)}
+                  aria-label={dateMode === 'exact' ? 'Fecha de estreno' : 'Estreno desde'}
+                  className="input"
+                />
+              </label>
+            )}
+            {dateMode === 'range' && (
+              <label className="block">
+                <span className="label-caps mb-1 block">Hasta</span>
+                <input
+                  type="date"
+                  value={dateTo}
+                  min={dateFrom || '1888-01-01'}
+                  max="2100-12-31"
+                  onChange={e => setDateTo(e.target.value)}
+                  aria-label="Estreno hasta"
+                  className="input"
+                />
+              </label>
+            )}
+            {dateMode !== 'any' && (dateFrom || dateTo) && (
+              <button
+                type="button"
+                onClick={() => { setDateFrom(''); setDateTo('') }}
+                className="btn btn-secondary !px-3 !py-1.5 text-xs"
+              >
+                Quitar fechas
+              </button>
+            )}
+          </div>
+          {dateInvalid && (
+            <div className="alert-error mb-3">La fecha inicial no puede ser posterior a la final.</div>
+          )}
+
+          {q.length === 0 && (genre !== '' || hasDate) && (
             <label className="mb-3 flex items-center gap-2 text-sm text-ink-soft">
               <input
                 type="checkbox"
@@ -178,7 +235,7 @@ export default function SearchPage() {
           {isDefault && (
             <p className="mb-3 text-sm text-ink-soft">
               Recomendados por los críticos con más Critic Points. Escribe un título, elige un
-              género o indica un año para buscar en todo el catálogo.
+              género o indica una fecha o un intervalo de fechas de estreno para buscar en todo el catálogo.
             </p>
           )}
           {hasCriteria && isFetching && !results && (

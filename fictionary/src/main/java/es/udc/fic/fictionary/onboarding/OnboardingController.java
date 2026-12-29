@@ -46,6 +46,13 @@ public class OnboardingController {
                 onboardingService.savePreferences(userId(userDetails), request));
     }
 
+    /** Géneros que le gustan al usuario ahora mismo (elegidos + valorados bien), con su peso. */
+    @GetMapping("/api/users/me/taste")
+    public ResponseEntity<TasteResponse> taste(
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(onboardingService.taste(userId(userDetails)));
+    }
+
     /** Críticos para la columna derecha del feed, según los géneros elegidos. */
     @GetMapping("/api/users/me/suggested-critics")
     public ResponseEntity<List<RankingEntryResponse>> suggestedCritics(
